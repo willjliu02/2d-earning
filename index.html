@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Township Farm</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #b7d98a; }
+    canvas { display: block; width: 100vw; height: 100vh; touch-action: none; }
+    #hud {
+      position: fixed; top: 12px; right: 12px;
+      background: #2f95e0; color: #fff; font: bold 20px/1.2 system-ui, sans-serif;
+      padding: 8px 14px; border-radius: 20px; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">0</div>
+  <script>
+  (function () {
+    const Farm = { config: null, data: null, state: null, api: {} };
+    const canvas = document.getElementById('game');
+    const hud = document.getElementById('hud');
+    const ctx = canvas.getContext('2d');
+
+    /* R2 CONTENT DATA start */
+    (function initData() {
+      const CONFIG = Object.freeze({
+        tileW: 64, tileH: 32, gridW: 14, gridH: 14,
+        playerSpeed: 3, customerSpeed: 2, workerSpeed: 2.4,
+        layRate: 6, carryCap: 3,
+        customerSpawnEvery: 4, customerPatience: 28,
+        zoneTick: 0.25, saveEvery: 5,
+        colors: Object.freeze({
+          sand: '#f0d78c', grass1: '#7dce6a', grass2: '#63b856', path: '#9adf72',
+          fence: '#8d5a2b', barn: '#c0392b', barnSide: '#922b21',
+          station: '#5dade2', stationSide: '#2e86c1'
+        })
+      });
+
+      const MAP_ROWS = Object.freeze([
+        'GGGGGGGGGGGGGG',
+        'GGFFFFFFGGGGGG',
+        'GGFSSSFGBBBBGG',
+        'GGFSSSFGBBBBGG',
+        'GGFSGSFGBBBBGG',
+        'GSSSSSSSSSSSSG',
+        'GSSSSSSSSSSSSG',
+        'GSSSSSSSSSSSSG',
+        'GSSSSSSSSSSSSG',
+        'GSSSSSSSSSSSSG',
+        'GSSCCCCCCSSSSG',
+        'GSSSSSSSSSSSSG',
+        'GGGGPPPPPPPPPG',
+        'GGGGGGGGGGGGGG'
+      ]);
+
+      const ITEMS = Object.freeze({
+        egg: Object.freeze({ name: 'Egg', sprite: 'item_egg', price: 5 })
+      });
+
+      const PATH_WAYPOINTS = Object.freeze([
+        { x: 12, y: 12 }, { x: 9, y: 12 }, { x: 6, y: 12 }
+      ]);
+
+      const QUEUE_SPOTS = Object.freeze([
+        { x: 5, y: 12 }, { x: 6, y: 12 }, { x: 7, y: 12 },
+        { x: 8, y: 12 }, { x: 9, y: 12 }
+      ]);
+
+      const DELIVER_RECT = Object.freeze({ x: 3, y: 10.55, w: 6, h: 1 });
+
+      const UNLOCKS = Object.freeze([
+        { id: 'helper', label: 'Helper', cost: 50, at: { x: 9, y: 6 }, requires: null,
+          effect: { type: 'hireWorker' } },
+        { id: 'chicken2', label: 'Hen', cost: 80, at: { x: 5, y: 3 }, requires: null,
+          effect: { type: 'addProducer', producerType: 'chicken', at: { x: 5, y: 3 } } },
+        { id: 'feed', label: 'Feed', cost: 90, at: { x: 7, y: 5 }, requires: null,
+          effect: { type: 'stat', key: 'layRate', mul: 0.75 } },
+        { id: 'basket', label: 'Basket', cost: 100, at: { x: 1, y: 8 }, requires: null,
+          effect: { type: 'stat', key: 'carryCap', add: 2 } },
+        { id: 'boots', label: 'Boots', cost: 120, at: { x: 1, y: 9 }, requires: 'basket',
+          effect: { type: 'stat', key: 'playerSpeed', mul: 1.25 } },
+        { id: 'counter2', label: 'Counter', cost: 150, at: { x: 10, y: 9 }, requires: 'helper',
+          effect: { type: 'upgradeCounter', add: 2 } }
+      ]);
+
+      const RAW_MANIFEST = Object.freeze({
+        player: '', customer: '', chicken: '', worker: '',
+        barn: '', counter: '', station_egg: '', cash: '', tile_buy: '', item_egg: ''
+      });
+
+      const ASSET_RE = /^assets\/[A-Za-z0-9._-]+$/;
+      const manifest = {};
+      for (const k of Object.keys(RAW_MANIFEST)) {
+        const v = RAW_MANIFEST[k];
+        manifest[k] = (v && ASSET_RE.test(v)) ? v : '';
+      }
+      Object.freeze(manifest);
+
+      const FALLBACKS = Object.freeze({
+        player: { kind: 'person', body: '#3d7ec9', hair: '#d35400', w: 24, h: 44 },
+        customer: { kind: 'person', body: 'random', hair: 'random', w: 24, h: 44 },
+        worker: { kind: 'person', body: '#2e8b57', hair: '#333', hat: '#3d7ec9', w: 24, h: 44 },
+        chicken: { kind: 'emoji', glyph: '🐔', w: 32, h: 32 },
+        barn: { kind: 'box', top: '#c0392b', side: '#922b21', w: 4, d: 3, h: 3 },
+        counter: { kind: 'box', top: '#c4a574', side: '#8d6239', w: 6, d: 1, h: 1 },
+        station_egg: { kind: 'box', top: '#5dade2', side: '#2e86c1', w: 1, d: 1, h: 1.4 },
+        cash: { kind: 'emoji', glyph: '💵', w: 28, h: 28 },
+        tile_buy: { kind: 'flat', color: '#e6d7a8', w: 48, h: 24 },
+        item_egg: { kind: 'emoji', glyph: '🥚', w: 24, h: 24 },
+        default: { kind: 'box', top: '#ff00ff', side: '#aa00aa', w: 1, d: 1, h: 1 }
+      });
+
+      const SCENES = Object.freeze({
+        barn: { x: 8, y: 2, w: 4, d: 3, h: 3, sprite: 'barn' },
+        counter: { x: 3, y: 10, w: 6, d: 1, h: 1, sprite: 'counter' }
+      });
+
+      Farm.config = CONFIG;
+      Farm.data = Object.freeze({
+        MAP_ROWS, ITEMS, PATH_WAYPOINTS, QUEUE_SPOTS, DELIVER_RECT,
+        UNLOCKS, SPRITE_MANIFEST: manifest, FALLBACKS, SCENES,
+        WALKABLE: Object.freeze(new Set(['G', 'S', 'P']))
+      });
+    })();
+    /* R2 CONTENT DATA end */
+
+    /* R3 SPRITES start */
+    Farm.api.sprites = (function () {
+      const cache = {};
+      const { config, data } = Farm;
+
+      function hashStr(s) {
+        let h = 0;
+        for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+        return Math.abs(h);
+      }
+
+      const PALETTE = [
+        ['#e74c3c', '#8e44ad'], ['#3498db', '#2ecc71'], ['#f39c12', '#1abc9c'],
+        ['#9b59b6', '#e67e22'], ['#16a085', '#c0392b'], ['#2980b9', '#d35400']
+      ];
+
+      function baseName(name) {
+        const i = name.indexOf('_');
+        return i >= 0 ? name.slice(0, i) : name;
+      }
+
+      function isoBox(ctx0, tw, th, w, d, h, top, side) {
+        const hw = tw / 2;
+        const hh = th / 2;
+        const ox = hw * (w - 1);
+        const oy = hh * (w + d - 2);
+        const rise = hh * h * 2;
+
+        ctx0.fillStyle = side;
+        ctx0.beginPath();
+        ctx0.moveTo(ox, oy - rise);
+        ctx0.lineTo(ox + hw * w, oy + hh * d - rise);
+        ctx0.lineTo(ox + hw * w, oy + hh * d);
+        ctx0.lineTo(ox, oy);
+        ctx0.closePath();
+        ctx0.fill();
+
+        const sideR = shade(side, -0.15);
+        ctx0.fillStyle = sideR;
+        ctx0.beginPath();
+        ctx0.moveTo(ox, oy - rise);
+        ctx0.lineTo(ox - hw * d, oy + hh * d - rise);
+        ctx0.lineTo(ox - hw * d, oy + hh * d);
+        ctx0.lineTo(ox, oy);
+        ctx0.closePath();
+        ctx0.fill();
+
+        ctx0.fillStyle = top;
+        ctx0.beginPath();
+        ctx0.moveTo(ox, oy - rise - hh);
+        ctx0.lineTo(ox + hw * w, oy + hh * d - rise - hh);
+        ctx0.lineTo(ox + hw * w - hw * d, oy + hh * (w + d) - rise - hh * 2);
+        ctx0.lineTo(ox - hw * d, oy + hh * d - rise - hh);
+        ctx0.closePath();
+        ctx0.fill();
+
+        return { w: hw * (w + d) + 4, h: oy + hh * d + hh * h * 2 + 8 };
+      }
+
+      function shade(hex, amt) {
+        const n = parseInt(hex.slice(1), 16);
+        let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        r = Math.max(0, Math.min(255, r + Math.round(255 * amt)));
+        g = Math.max(0, Math.min(255, g + Math.round(255 * amt)));
+        b = Math.max(0, Math.min(255, b + Math.round(255 * amt)));
+        return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+      }
+
+      function drawPerson(ctx0, spec, name) {
+        const w = spec.w || 24;
+        const h = spec.h || 44;
+        let body = spec.body;
+        let hair = spec.hair;
+        if (body === 'random') {
+          const p = PALETTE[hashStr(name) % PALETTE.length];
+          body = p[0];
+          hair = p[1];
+        }
+        const cx = w / 2;
+        const headY = 14;
+        ctx0.fillStyle = hair;
+        ctx0.beginPath();
+        ctx0.arc(cx, headY, 9, Math.PI, 0);
+        ctx0.fill();
+        ctx0.fillStyle = '#f5d0a9';
+        ctx0.beginPath();
+        ctx0.arc(cx, headY + 2, 8, 0, Math.PI * 2);
+        ctx0.fill();
+        ctx0.fillStyle = body;
+        ctx0.beginPath();
+        ctx0.ellipse(cx, h - 14, 10, 18, 0, 0, Math.PI * 2);
+        ctx0.fill();
+        if (spec.hat) {
+          ctx0.fillStyle = spec.hat;
+          ctx0.fillRect(cx - 11, headY - 6, 22, 6);
+        }
+        return { w, h };
+      }
+
+      function buildFallback(name) {
+        const spec0 = data.FALLBACKS[name] || data.FALLBACKS[baseName(name)] || data.FALLBACKS.default;
+        const spec = { ...spec0 };
+        const c = document.createElement('canvas');
+        const tw = config.tileW;
+        const th = config.tileH;
+        let w = spec.w || 32;
+        let h = spec.h || 32;
+
+        if (spec.kind === 'person') {
+          w = spec.w || 24;
+          h = spec.h || 44;
+        } else if (spec.kind === 'box') {
+          w = Math.ceil(tw / 2 * (spec.w + spec.d)) + 8;
+          h = Math.ceil(th * (spec.w + spec.d + spec.h * 2)) + 8;
+        } else if (spec.kind === 'flat') {
+          w = spec.w || 48;
+          h = (spec.h || th) + th;
+        } else if (spec.kind === 'emoji') {
+          w = spec.w || 28;
+          h = spec.h || 28;
+        }
+
+        c.width = w;
+        c.height = h;
+        const cctx = c.getContext('2d');
+
+        if (spec.kind === 'person') drawPerson(cctx, spec, name);
+        else if (spec.kind === 'box') isoBox(cctx, tw, th, spec.w, spec.d, spec.h, spec.top, spec.side);
+        else if (spec.kind === 'flat') {
+          cctx.fillStyle = spec.color || '#e6d7a8';
+          const cx = w / 2;
+          const cy = th / 2 + 2;
+          cctx.beginPath();
+          cctx.moveTo(cx, cy - th / 2);
+          cctx.lineTo(cx + tw / 4, cy);
+          cctx.lineTo(cx, cy + th / 2);
+          cctx.lineTo(cx - tw / 4, cy);
+          cctx.closePath();
+          cctx.fill();
+        } else if (spec.kind === 'emoji') {
+          cctx.font = Math.round(h * 0.85) + 'px system-ui';
+          cctx.textAlign = 'center';
+          cctx.textBaseline = 'middle';
+          cctx.fillText(spec.glyph, w / 2, h / 2);
+        } else isoBox(cctx, tw, th, 1, 1, 1, spec.top, spec.side);
+
+        return { canvas: c, w, h, anchorX: w / 2, anchorY: h, img: null };
+      }
+
+      function wrapImage(img) {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        return { img, canvas: null, w, h, anchorX: w / 2, anchorY: h };
+      }
+
+      function loadImage(url, ms) {
+        return new Promise(function (resolve, reject) {
+          const img = new Image();
+          const t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+          img.onload = function () { clearTimeout(t); resolve(img); };
+          img.onerror = function () { clearTimeout(t); reject(new Error('load')); };
+          img.src = url;
+        });
+      }
+
+      function loadAssets() {
+        const names = Object.keys(data.SPRITE_MANIFEST);
+        const promises = [];
+        for (const name of names) {
+          const url = data.SPRITE_MANIFEST[name];
+          if (!url) {
+            cache[name] = buildFallback(name);
+            continue;
+          }
+          promises.push(
+            loadImage(url, 3000)
+              .then(function (img) { cache[name] = wrapImage(img); })
+              .catch(function () { cache[name] = buildFallback(name); })
+          );
+        }
+        return Promise.race([
+          Promise.all(promises),
+          new Promise(function (r) { setTimeout(r, 3000); })
+        ]).then(function () {
+          for (const name of names) {
+            if (!cache[name]) cache[name] = buildFallback(name);
+          }
+        });
+      }
+
+      function getSprite(name) {
+        if (cache[name]) return cache[name];
+        cache[name] = buildFallback(name);
+        return cache[name];
+      }
+
+      return { loadAssets, getSprite };
+    })();
+    /* R3 SPRITES end */
+
+    /* R4 WORLD start */
+    Farm.api.world = (function () {
+      const { config, data } = Farm;
+      const cam = { x: 0, y: 0, scale: 1 };
+
+      function tileAt(ix, iy) {
+        if (iy < 0 || iy >= config.gridH || ix < 0 || ix >= config.gridW) return null;
+        return data.MAP_ROWS[iy][ix];
+      }
+
+      function worldToScreen(x, y) {
+        const sx = (x - y) * (config.tileW / 2) * cam.scale + cam.x;
+        const sy = (x + y) * (config.tileH / 2) * cam.scale + cam.y;
+        return [sx, sy];
+      }
+
+      function screenToWorld(sx, sy) {
+        const a = (sx - cam.x) / (config.tileW / 2 * cam.scale);
+        const b = (sy - cam.y) / (config.tileH / 2 * cam.scale);
+        return { x: (a + b) / 2, y: (b - a) / 2 };
+      }
+
+      function walkable(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const t = tileAt(ix, iy);
+        return t !== null && data.WALKABLE.has(t);
+      }
+
+      function pointInRect(p, r) {
+        return p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h;
+      }
+
+      function fitCamera() {
+        const corners = [
+          worldToScreenAtScale(0, 0, 1),
+          worldToScreenAtScale(config.gridW, 0, 1),
+          worldToScreenAtScale(0, config.gridH, 1),
+          worldToScreenAtScale(config.gridW, config.gridH, 1)
+        ];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+        for (const [sx, sy] of corners) {
+          minX = Math.min(minX, sx); maxX = Math.max(maxX, sx);
+          minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
+        }
+        const bboxW = maxX - minX;
+        const bboxH = maxY - minY;
+        const cssW = canvas.clientWidth;
+        const cssH = canvas.clientHeight;
+        cam.scale = Math.min(cssW / bboxW, cssH / bboxH) * 0.92;
+        const cx0 = (minX + maxX) / 2;
+        const cy0 = (minY + maxY) / 2;
+        cam.x = cssW / 2 - cx0 * cam.scale;
+        cam.y = cssH / 2 - cy0 * cam.scale;
+      }
+
+      function worldToScreenAtScale(x, y, scale) {
+        const sx = (x - y) * (config.tileW / 2) * scale;
+        const sy = (x + y) * (config.tileH / 2) * scale;
+        return [sx, sy];
+      }
+
+      function resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+        canvas.width = w * dpr;
+        canvas.height = h * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        fitCamera();
+      }
+
+      return {
+        resize, worldToScreen, screenToWorld, walkable, pointInRect,
+        getCam: function () { return cam; },
+        tileAt
+      };
+    })();
+    /* R4 WORLD end */
+
+    /* R6 MOVEMENT start */
+    Farm.api.motion = (function () {
+      const world = Farm.api.world;
+
+      function moveToward(actor, target, speed, dt) {
+        const dx = target.x - actor.x;
+        const dy = target.y - actor.y;
+        const dist = Math.hypot(dx, dy);
+        const step = speed * dt;
+        if (dist <= step || dist < 1e-6) {
+          actor.x = target.x;
+          actor.y = target.y;
+          return true;
+        }
+        actor.x += (dx / dist) * step;
+        actor.y += (dy / dist) * step;
+        return false;
+      }
+
+      function playerSystem(dt) {
+        const p = Farm.state.player;
+        if (!p.target) return;
+        const dx = p.target.x - p.x;
+        const dy = p.target.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const step = p.speed * dt;
+        if (dist <= step) {
+          p.x = p.target.x;
+          p.y = p.target.y;
+          p.target = null;
+          return;
+        }
+        const nx = p.x + (dx / dist) * step;
+        const ny = p.y + (dy / dist) * step;
+        if (world.walkable(nx, ny)) {
+          p.x = nx;
+          p.y = ny;
+        } else {
+          p.target = null;
+        }
+      }
+
+      function bindInput() {
+        let activeId = null;
+        function onPoint(e) {
+          e.preventDefault();
+          const rect = canvas.getBoundingClientRect();
+          const sx = e.clientX - rect.left;
+          const sy = e.clientY - rect.top;
+          const w = world.screenToWorld(sx, sy);
+          const p = Farm.state.player;
+          if (world.walkable(w.x, w.y)) p.target = { x: w.x, y: w.y };
+          else p.target = null;
+        }
+        canvas.addEventListener('pointerdown', function (e) {
+          activeId = e.pointerId;
+          canvas.setPointerCapture(e.pointerId);
+          onPoint(e);
+        });
+        canvas.addEventListener('pointermove', function (e) {
+          if (activeId === e.pointerId && canvas.hasPointerCapture(e.pointerId)) onPoint(e);
+        });
+        canvas.addEventListener('pointerup', function (e) {
+          if (activeId === e.pointerId) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+            activeId = null;
+          }
+        });
+        canvas.addEventListener('pointercancel', function (e) {
+          if (activeId === e.pointerId) activeId = null;
+        });
+      }
+
+      return { bindInput, moveToward, playerSystem };
+    })();
+    /* R6 MOVEMENT end */
+
+    /* R9 STAND ZONES start */
+    Farm.api.zones = (function () {
+      const { config, data } = Farm;
+      const world = Farm.api.world;
+      let zones = [];
+      let zoneTimer = 0;
+
+      function requiresMet(u) {
+        return u.requires == null || !!Farm.state.unlocked[u.requires];
+      }
+
+      function findStation(id) {
+        return Farm.state.stations.find(function (s) { return s.id === id; });
+      }
+
+      function tryPickup(actor, station) {
+        if (station.stock <= 0) return false;
+        if (actor.carry >= actor.carryCap) return false;
+        if (actor.carryItem != null && actor.carryItem !== station.item) return false;
+        station.stock -= 1;
+        actor.carry += 1;
+        actor.carryItem = station.item;
+        return true;
+      }
+
+      function tryDeliver(actor) {
+        if (actor.carry <= 0) return false;
+        let best = null;
+        let bestSlot = Infinity;
+        for (const c of Farm.state.customers) {
+          if (c.state !== 'queued') continue;
+          if (c.item !== actor.carryItem) continue;
+          if (c.received >= c.wants) continue;
+          if (c.slot < bestSlot) {
+            bestSlot = c.slot;
+            best = c;
+          }
+        }
+        if (!best) return false;
+        actor.carry -= 1;
+        if (actor.carry === 0) actor.carryItem = null;
+        best.received += 1;
+        if (best.received >= best.wants) best.state = 'served';
+        return true;
+      }
+
+      function rebuild() {
+        zones = [];
+        for (const st of Farm.state.stations) {
+          zones.push({
+            type: 'pickup',
+            rect: { x: st.x, y: st.y, w: 1, h: 1 },
+            ref: st
+          });
+        }
+        zones.push({ type: 'deliver', rect: data.DELIVER_RECT, ref: Farm.state.counter });
+        zones.push({ type: 'cash', rect: data.DELIVER_RECT, ref: Farm.state.counter });
+        for (const u of data.UNLOCKS) {
+          if (Farm.state.unlocked[u.id]) continue;
+          if (!requiresMet(u)) continue;
+          zones.push({
+            type: 'buy',
+            rect: { x: u.at.x, y: u.at.y, w: 1, h: 1 },
+            ref: u
+          });
+        }
+      }
+
+      function drainBuy(u) {
+        if (Farm.state.unlocked[u.id]) return;
+        if (Farm.state.money <= 0) return;
+        const paid = Farm.state.paid[u.id] || 0;
+        const left = u.cost - paid;
+        const chunk = Math.max(1, Math.ceil(u.cost / 6));
+        const take = Math.min(Farm.state.money, left, chunk);
+        Farm.state.money -= take;
+        Farm.state.paid[u.id] = paid + take;
+        if (Farm.state.paid[u.id] >= u.cost) {
+          Farm.state.unlocked[u.id] = true;
+          Farm.api.unlocks.applyUnlock(u);
+          rebuild();
+        }
+      }
+
+      function update(dt) {
+        zoneTimer += dt;
+        if (zoneTimer < config.zoneTick) return;
+        zoneTimer = 0;
+        const p = Farm.state.player;
+        const pos = { x: p.x, y: p.y };
+        for (const z of zones) {
+          if (!world.pointInRect(pos, z.rect)) continue;
+          if (z.type === 'pickup') tryPickup(p, z.ref);
+          else if (z.type === 'deliver') tryDeliver(p);
+          else if (z.type === 'cash') {
+            const c = Farm.state.counter;
+            if (c.cash > 0) {
+              Farm.state.money += c.cash;
+              c.cash = 0;
+            }
+          } else if (z.type === 'buy') drainBuy(z.ref);
+        }
+      }
+
+      return { tryPickup, tryDeliver, rebuild, update, requiresMet };
+    })();
+    /* R9 STAND ZONES end */
+
+    /* R10 UNLOCKS WORKER start */
+    Farm.api.unlocks = (function () {
+      const { config, data } = Farm;
+      const motion = Farm.api.motion;
+
+      function syncActorStats() {
+        const st = Farm.state.stats;
+        const p = Farm.state.player;
+        p.carryCap = st.carryCap;
+        p.speed = st.playerSpeed;
+        for (const w of Farm.state.workers) {
+          w.carryCap = st.carryCap;
+          w.speed = st.playerSpeed;
+        }
+      }
+
+      function applyUnlock(u) {
+        const e = u.effect;
+        const state = Farm.state;
+        switch (e.type) {
+          case 'hireWorker':
+            state.workers.push({
+              x: u.at.x + 0.5, y: u.at.y + 0.5,
+              carry: 0, carryItem: null,
+              carryCap: state.stats.carryCap,
+              speed: state.stats.playerSpeed,
+              task: 'idle', stationId: null,
+              sprite: 'worker'
+            });
+            break;
+          case 'addProducer':
+            state.producers.push({
+              id: 'chicken-' + (state.producers.length + 1),
+              type: e.producerType,
+              x: e.at.x + 0.5, y: e.at.y + 0.5,
+              timer: 0, station: 'egg'
+            });
+            break;
+          case 'upgradeCounter':
+            state.stats.counterSlots += e.add;
+            break;
+          case 'stat':
+            if (e.add != null) state.stats[e.key] += e.add;
+            if (e.mul != null) state.stats[e.key] *= e.mul;
+            syncActorStats();
+            break;
+          default:
+            break;
+        }
+      }
+
+      function stationById(id) {
+        return Farm.state.stations.find(function (s) { return s.id === id; });
+      }
+
+      function wantsItemQueued(item) {
+        return Farm.state.customers.some(function (c) {
+          return c.state === 'queued' && c.item === item && c.received < c.wants;
+        });
+      }
+
+      function workerSystem(dt) {
+        const zones = Farm.api.zones;
+        const speed = config.workerSpeed;
+        for (const w of Farm.state.workers) {
+          if (w.task === 'idle') {
+            let pick = null;
+            for (const st of Farm.state.stations) {
+              if (st.stock > 0 && wantsItemQueued(st.item)) {
+                pick = st;
+                break;
+              }
+            }
+            if (pick) {
+              w.task = 'toStation';
+              w.stationId = pick.id;
+            }
+          } else if (w.task === 'toStation') {
+            const st = stationById(w.stationId);
+            if (!st) { w.task = 'idle'; continue; }
+            const arrived = motion.moveToward(w, { x: st.x + 0.5, y: st.y + 0.5 }, speed, dt);
+            if (arrived) {
+              while (zones.tryPickup(w, st)) {}
+              w.task = 'toCounter';
+            }
+          } else if (w.task === 'toCounter') {
+            const arrived = motion.moveToward(w, { x: 5, y: 11 }, speed, dt);
+            if (arrived) {
+              while (zones.tryDeliver(w)) {}
+              w.carry = 0;
+              w.carryItem = null;
+              w.task = 'idle';
+            }
+          }
+        }
+      }
+
+      return { applyUnlock, workerSystem };
+    })();
+    /* R10 UNLOCKS WORKER end */
+
+    /* R7 PRODUCTION start */
+    Farm.api.production = (function () {
+      function producerSystem(dt) {
+        const layRate = Farm.state.stats.layRate;
+        for (const pr of Farm.state.producers) {
+          pr.timer += dt;
+          if (pr.timer < layRate) continue;
+          pr.timer = 0;
+          const st = Farm.state.stations.find(function (s) { return s.id === pr.station; });
+          if (st && st.stock < st.cap) st.stock += 1;
+        }
+      }
+      return { producerSystem };
+    })();
+    /* R7 PRODUCTION end */
+
+    /* R8 CUSTOMERS start */
+    Farm.api.customers = (function () {
+      const { config, data } = Farm;
+      const motion = Farm.api.motion;
+      let uid = 0;
+
+      function activeSpots() {
+        return data.QUEUE_SPOTS.slice(0, Farm.state.stats.counterSlots);
+      }
+
+      function walkingOrQueuedCount() {
+        let n = 0;
+        for (const c of Farm.state.customers) {
+          if (c.state === 'walking' || c.state === 'queued') n++;
+        }
+        return n;
+      }
+
+      function queuedCustomers() {
+        return Farm.state.customers
+          .filter(function (c) { return c.state === 'queued'; })
+          .sort(function (a, b) { return a.slot - b.slot; });
+      }
+
+      function compactQueue() {
+        const q = queuedCustomers();
+        for (let i = 0; i < q.length; i++) q[i].slot = i;
+      }
+
+      function spawn() {
+        const state = Farm.state;
+        const spots = activeSpots();
+        if (state.time < state.nextCustomerAt) return;
+        if (walkingOrQueuedCount() >= spots.length) return;
+        uid += 1;
+        const wp0 = data.PATH_WAYPOINTS[0];
+        state.customers.push({
+          id: uid,
+          x: wp0.x, y: wp0.y,
+          state: 'walking', wpIndex: 0, slot: null,
+          wants: 1 + (uid % 2), received: 0, item: 'egg',
+          sprite: 'customer_' + (1 + (uid % 4)),
+          patience: config.customerPatience
+        });
+        const jitter = 0.7 + Math.random() * 0.6;
+        state.nextCustomerAt = state.time + config.customerSpawnEvery * jitter;
+      }
+
+      function update(dt) {
+        const state = Farm.state;
+        const spots = activeSpots();
+        const speed = config.customerSpeed;
+        const price = data.ITEMS.egg.price;
+        const path = data.PATH_WAYPOINTS;
+
+        for (const c of state.customers) {
+          if (c.state === 'walking') {
+            const wp = path[c.wpIndex];
+            const arrived = motion.moveToward(c, { x: wp.x, y: wp.y }, speed, dt);
+            if (arrived) {
+              c.wpIndex += 1;
+              if (c.wpIndex >= path.length) {
+                const qn = queuedCustomers().length;
+                if (qn < spots.length) {
+                  c.state = 'queued';
+                  c.slot = qn;
+                } else {
+                  c.state = 'leaving';
+                  c.wpIndex = path.length - 1;
+                }
+              }
+            }
+          } else if (c.state === 'queued') {
+            compactQueue();
+            const spot = spots[c.slot];
+            if (spot) motion.moveToward(c, { x: spot.x, y: spot.y }, speed, dt);
+            c.patience -= dt;
+            if (c.patience <= 0) {
+              c.state = 'leaving';
+              c.wpIndex = path.length - 1;
+            }
+          } else if (c.state === 'served') {
+            state.counter.cash += c.wants * price;
+            c.state = 'leaving';
+            c.wpIndex = path.length - 1;
+          } else if (c.state === 'leaving') {
+            const wp = path[c.wpIndex];
+            const arrived = motion.moveToward(c, { x: wp.x, y: wp.y }, speed, dt);
+            if (arrived) {
+              c.wpIndex -= 1;
+              if (c.wpIndex < 0) c.state = 'removed';
+            }
+          }
+        }
+        state.customers = state.customers.filter(function (c) { return c.state !== 'removed'; });
+      }
+
+      return { spawn, update };
+    })();
+    /* R8 CUSTOMERS end */
+
+    /* R5 PERSISTENCE start */
+    Farm.api.save = (function () {
+      const SAVE_KEY = 'township-farm-v1';
+      const { config, data } = Farm;
+      let saveAccum = 0;
+
+      function defaultStats() {
+        return {
+          carryCap: config.carryCap,
+          playerSpeed: config.playerSpeed,
+          layRate: config.layRate,
+          counterSlots: 3
+        };
+      }
+
+      function newGame() {
+        return {
+          money: 0,
+          time: 0,
+          paid: {},
+          unlocked: {},
+          player: {
+            x: 6, y: 8, target: null,
+            carry: 0, carryItem: null,
+            speed: config.playerSpeed,
+            carryCap: config.carryCap
+          },
+          stats: defaultStats(),
+          stations: [{ id: 'egg', x: 2, y: 7, stock: 2, cap: 12, item: 'egg' }],
+          producers: [{
+            id: 'chicken-1', type: 'chicken', x: 4.5, y: 2.5, timer: 0, station: 'egg'
+          }],
+          counter: { x: 3, y: 10, cash: 0 },
+          customers: [],
+          workers: [],
+          nextCustomerAt: 2
+        };
+      }
+
+      function fin(n) {
+        return typeof n === 'number' && Number.isFinite(n);
+      }
+
+      function unlockById(id) {
+        for (const u of data.UNLOCKS) if (u.id === id) return u;
+        return null;
+      }
+
+      function saveGame() {
+        const s = Farm.state;
+        const blob = {
+          v: 1,
+          savedAt: Date.now(),
+          money: s.money,
+          unlocked: s.unlocked,
+          paid: s.paid,
+          stations: s.stations.map(function (st) { return { id: st.id, stock: st.stock }; }),
+          producers: s.producers.map(function (pr) { return { id: pr.id, timer: pr.timer }; })
+        };
+        try {
+          localStorage.setItem(SAVE_KEY, JSON.stringify(blob));
+        } catch (_) {}
+      }
+
+      function loadGame() {
+        const state = newGame();
+        let raw = null;
+        try {
+          const text = localStorage.getItem(SAVE_KEY);
+          if (text) raw = JSON.parse(text);
+        } catch (_) {
+          raw = null;
+        }
+        if (!raw || raw.v !== 1) {
+          Farm.state = state;
+          Farm.api.zones.rebuild();
+          return state;
+        }
+
+        if (fin(raw.money)) state.money = Math.max(0, Math.min(1e9, raw.money));
+
+        if (raw.unlocked && typeof raw.unlocked === 'object') {
+          for (const id of Object.keys(raw.unlocked)) {
+            if (raw.unlocked[id] && unlockById(id)) state.unlocked[id] = true;
+          }
+        }
+        if (raw.paid && typeof raw.paid === 'object') {
+          for (const id of Object.keys(raw.paid)) {
+            const u = unlockById(id);
+            if (!u) continue;
+            const p = raw.paid[id];
+            if (fin(p)) state.paid[id] = Math.max(0, Math.min(u.cost, p));
+          }
+        }
+
+        for (const u of data.UNLOCKS) {
+          if (state.unlocked[u.id]) Farm.api.unlocks.applyUnlock(u);
+        }
+
+        if (Array.isArray(raw.stations)) {
+          for (const rs of raw.stations) {
+            const st = state.stations.find(function (x) { return x.id === rs.id; });
+            if (st && fin(rs.stock)) st.stock = Math.max(0, Math.min(st.cap, rs.stock));
+          }
+        }
+        if (Array.isArray(raw.producers)) {
+          for (const rp of raw.producers) {
+            const pr = state.producers.find(function (x) { return x.id === rp.id; });
+            if (pr && fin(rp.timer)) pr.timer = Math.max(0, rp.timer);
+          }
+        }
+
+        if (fin(raw.savedAt)) {
+          const elapsed = (Date.now() - raw.savedAt) / 1000;
+          const eggs = state.producers.length * Math.floor(elapsed / state.stats.layRate);
+          if (eggs > 0) {
+            for (const st of state.stations) {
+              st.stock = Math.min(st.cap, st.stock + eggs);
+            }
+          }
+        }
+
+        Farm.state = state;
+        Farm.api.zones.rebuild();
+        return state;
+      }
+
+      function autosave(dt) {
+        saveAccum += dt;
+        if (saveAccum >= config.saveEvery) {
+          saveAccum = 0;
+          saveGame();
+        }
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') saveGame();
+      });
+
+      return { loadGame, saveGame, autosave, newGame };
+    })();
+    /* R5 PERSISTENCE end */
+
+    /* R11 RENDER start */
+    Farm.api.render = (function () {
+      const { config, data } = Farm;
+      const world = Farm.api.world;
+      const getSprite = Farm.api.sprites.getSprite;
+
+      function tileColor(ch, x, y) {
+        const c = config.colors;
+        if (ch === 'S') return c.sand;
+        if (ch === 'P') return c.path;
+        if (ch === 'F') return c.grass1;
+        if (ch === 'B' || ch === 'C') return c.sand;
+        return (x + y) % 2 ? c.grass1 : c.grass2;
+      }
+
+      function drawDiamond(cx, cy, fill) {
+        const cam = world.getCam();
+        const hw = cam.scale * config.tileW / 2;
+        const hh = cam.scale * config.tileH / 2;
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - hh);
+        ctx.lineTo(cx + hw, cy);
+        ctx.lineTo(cx, cy + hh);
+        ctx.lineTo(cx - hw, cy);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawGround() {
+        for (let y = 0; y < config.gridH; y++) {
+          for (let x = 0; x < config.gridW; x++) {
+            const ch = data.MAP_ROWS[y][x];
+            const [cx, cy] = world.worldToScreen(x + 0.5, y + 0.5);
+            drawDiamond(cx, cy, tileColor(ch, x, y));
+            if (ch === 'F') {
+              const cam = world.getCam();
+              ctx.strokeStyle = config.colors.fence;
+              ctx.lineWidth = Math.max(2, cam.scale * 2);
+              ctx.beginPath();
+              ctx.moveTo(cx - cam.scale * 8, cy);
+              ctx.lineTo(cx + cam.scale * 8, cy);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      function shadowAt(sx, sy) {
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.beginPath();
+        ctx.ellipse(sx, sy + 2, 12, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      function drawSpriteAt(spriteName, wx, wy, scaleMul) {
+        const spr = getSprite(spriteName);
+        const cam = world.getCam();
+        const sm = scaleMul || 1;
+        const [sx, sy] = world.worldToScreen(wx, wy);
+        const dw = spr.w * cam.scale * sm;
+        const dh = spr.h * cam.scale * sm;
+        const ax = spr.anchorX * cam.scale * sm;
+        const ay = spr.anchorY * cam.scale * sm;
+        const src = spr.img || spr.canvas;
+        ctx.drawImage(src, sx - ax, sy - ay, dw, dh);
+      }
+
+      function boxDepth(scene) {
+        return (scene.x + scene.w - 1) + (scene.y + scene.d - 1);
+      }
+
+      function drawOverlayText(text, sx, sy) {
+        ctx.font = 'bold ' + Math.round(12 * world.getCam().scale) + 'px system-ui,sans-serif';
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#333';
+        ctx.lineWidth = 3;
+        ctx.textAlign = 'center';
+        ctx.strokeText(text, sx, sy);
+        ctx.fillText(text, sx, sy);
+      }
+
+      function drawBubble(c, sx, sy) {
+        const cam = world.getCam();
+        const rem = c.wants - c.received;
+        const w = 36 * cam.scale;
+        const h = 28 * cam.scale;
+        const bx = sx - w / 2;
+        const by = sy - h - 8;
+        ctx.fillStyle = '#fff';
+        ctx.strokeStyle = '#2d8a4e';
+        ctx.lineWidth = 2;
+        roundRect(bx, by, w, h, 6);
+        ctx.fill();
+        ctx.stroke();
+        const itemSpr = getSprite(data.ITEMS[c.item].sprite);
+        const src = itemSpr.img || itemSpr.canvas;
+        ctx.drawImage(src, bx + 4, by + 4, 18 * cam.scale, 18 * cam.scale);
+        drawOverlayText(String(rem), bx + w - 10, by + h / 2 + 4);
+      }
+
+      function roundRect(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+
+      function drawCarryStack(actor, sx, sy) {
+        if (actor.carry <= 0) return;
+        const cam = world.getCam();
+        const n = Math.min(4, actor.carry);
+        const itemSpr = getSprite(data.ITEMS.egg.sprite);
+        const src = itemSpr.img || itemSpr.canvas;
+        for (let i = 0; i < n; i++) {
+          ctx.drawImage(src, sx - 8, sy - 40 - i * 6 * cam.scale, 16 * cam.scale, 16 * cam.scale);
+        }
+        if (actor.carry > 4) drawOverlayText(String(actor.carry), sx + 14, sy - 50);
+      }
+
+      function visibleUnlock(u) {
+        if (Farm.state.unlocked[u.id]) return false;
+        return Farm.api.zones.requiresMet(u);
+      }
+
+      function draw() {
+        const state = Farm.state;
+        const cam = world.getCam();
+        ctx.fillStyle = config.colors.grass1;
+        ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+        drawGround();
+
+        const flats = [];
+        const solids = [];
+
+        for (const u of data.UNLOCKS) {
+          if (!visibleUnlock(u)) continue;
+          const paid = state.paid[u.id] || 0;
+          const owed = u.cost - paid;
+          flats.push({
+            flat: true, sort: u.at.x + u.at.y,
+            x: u.at.x + 0.5, y: u.at.y + 0.5, sprite: 'tile_buy',
+            label: u.label + ' ' + owed
+          });
+        }
+        if (state.counter.cash > 0) {
+          flats.push({
+            flat: true, sort: 15.4, x: 5, y: 10.35, sprite: 'cash',
+            label: String(state.counter.cash)
+          });
+        }
+
+        const barn = data.SCENES.barn;
+        solids.push({
+          sprite: barn.sprite, x: barn.x, y: barn.y,
+          sort: boxDepth(barn), isBox: true
+        });
+        const counter = data.SCENES.counter;
+        solids.push({
+          sprite: counter.sprite, x: counter.x, y: counter.y,
+          sort: boxDepth(counter), isBox: true
+        });
+
+        for (const st of state.stations) {
+          solids.push({
+            sprite: 'station_' + st.item,
+            x: st.x + 0.5, y: st.y + 0.5,
+            sort: st.x + st.y + 1,
+            stock: st.stock
+          });
+        }
+        for (const pr of state.producers) {
+          solids.push({
+            sprite: pr.type, x: pr.x, y: pr.y,
+            sort: pr.x + pr.y, actor: true
+          });
+        }
+        for (const c of state.customers) {
+          solids.push({
+            sprite: c.sprite, x: c.x, y: c.y,
+            sort: c.x + c.y, actor: true, customer: c
+          });
+        }
+        for (const w of state.workers) {
+          solids.push({
+            sprite: w.sprite, x: w.x, y: w.y,
+            sort: w.x + w.y, actor: true, worker: w
+          });
+        }
+        solids.push({
+          sprite: 'player', x: state.player.x, y: state.player.y,
+          sort: state.player.x + state.player.y, actor: true, player: state.player
+        });
+
+        flats.sort(function (a, b) { return a.sort - b.sort; });
+        solids.sort(function (a, b) { return a.sort - b.sort; });
+
+        function blit(d) {
+          const [sx, sy] = world.worldToScreen(d.x, d.y);
+          if (d.actor || d.isBox) shadowAt(sx, sy);
+          drawSpriteAt(d.sprite, d.x, d.y, 1);
+          const spr = getSprite(d.sprite);
+          const topY = sy - spr.anchorY * cam.scale;
+          if (d.stock != null) drawOverlayText(String(d.stock), sx, topY - 4);
+          if (d.label) drawOverlayText(d.label, sx, topY - 2);
+          if (d.customer && (d.customer.state === 'queued' || d.customer.state === 'walking')) {
+            drawBubble(d.customer, sx, topY);
+          }
+          if (d.player) drawCarryStack(d.player, sx, topY);
+          if (d.worker) drawCarryStack(d.worker, sx, topY);
+        }
+
+        for (const d of flats) blit(d);
+        for (const d of solids) blit(d);
+
+        hud.textContent = String(Math.floor(state.money));
+      }
+
+      return { draw };
+    })();
+    /* R11 RENDER end */
+
+    /* R12 LOOP start */
+    Farm.api.loop = (function () {
+      let last = 0;
+
+      function update(dt) {
+        Farm.state.time += dt;
+        Farm.api.motion.playerSystem(dt);
+        Farm.api.production.producerSystem(dt);
+        Farm.api.customers.spawn();
+        Farm.api.customers.update(dt);
+        Farm.api.unlocks.workerSystem(dt);
+        Farm.api.zones.update(dt);
+        Farm.api.save.autosave(dt);
+      }
+
+      function frame(t) {
+        const dt = Math.min((t - last) / 1000, 0.1);
+        last = t;
+        update(dt);
+        Farm.api.render.draw();
+        requestAnimationFrame(frame);
+      }
+
+      function start() {
+        Farm.api.world.resize();
+        window.addEventListener('resize', function () { Farm.api.world.resize(); });
+        Farm.api.motion.bindInput();
+        Farm.api.sprites.loadAssets().then(function () {
+          Farm.api.save.loadGame();
+          last = performance.now();
+          requestAnimationFrame(frame);
+        });
+      }
+
+      return { start };
+    })();
+    /* R12 LOOP end */
+
+    Farm.api.loop.start();
+  })();
+  </script>
+</body>
+</html>
