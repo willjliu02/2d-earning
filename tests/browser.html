@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Market Grove browser test</title>
+<body>
+<script>
+async function check(width,height){
+  const frame=document.createElement('iframe')
+  frame.width=width
+  frame.height=height
+  frame.src='../index.html'
+  const loaded=new Promise(resolve=>frame.onload=resolve)
+  document.body.append(frame)
+  await loaded
+  const doc=frame.contentDocument
+  const el=id=>doc.getElementById(id)
+  const assert=(ok,label)=>{if(!ok)throw Error(label)}
+  const canvas=el('world')
+  assert(canvas.width>=width,'canvas size')
+  const data=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data
+  const colors=new Set()
+  for(let i=0;i<data.length;i+=400)colors.add(data[i]*65536+data[i+1]*256+data[i+2])
+  assert(colors.size>30,'painted canvas')
+  assert(el('place').textContent==='Clover Meadow','HUD')
+  for(const id of ['profile','shop','bag','help']){
+    el(id).click()
+    assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
+    el('close').click()
+  }
+  const rect=id=>el(id).getBoundingClientRect()
+  assert(rect('profile').right<=doc.querySelector('.wallet').getBoundingClientRect().left,'header overlap')
+  assert(rect('goal').bottom<=rect('shop').top||rect('goal').right<=rect('shop').left,'footer overlap')
+  frame.remove()
+}
+(async()=>{
+  try{
+    await check(1280,800)
+    await check(390,844)
+    document.body.textContent='MARKET_BROWSER_PASS'
+  }catch(error){document.body.textContent=String(error)}
+})()
+</script>

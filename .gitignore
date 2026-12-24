@@ -1,0 +1,7 @@
+.DS_Store
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.bundle
+/township.jpeg
+/township_ad_gameplay.MP4

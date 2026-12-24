@@ -1,0 +1,13 @@
+name: Build iOS app
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios-build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -project ios/MarketGrove.xcodeproj -scheme MarketGrove -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
