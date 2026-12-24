@@ -11,28 +11,45 @@ function save(){
 }
 setInterval(save,3000)
 const cam={},keys=new Set()
-let pointer=null,started=false
+let pointer=null
 function stop(){pointer=null;keys.clear()}
 window.addEventListener('blur',stop)
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{stop();save()})
 function resize(){
   const w=innerWidth,h=innerHeight,dpr=Math.min(devicePixelRatio||1,2)
-  Object.assign(cam,{w,h,dpr,z:Math.max(w/1700,h/1070,Math.min(w/1000,h/695))})
+  Object.assign(cam,{w,h,dpr,base:Math.max(w/1700,h/1070,Math.min(w/1000,h/695))})
   world.width=w*dpr;world.height=h*dpr
 }
 addEventListener('resize',resize);resize()
 function camera(){
-  const {w,h,z}=cam
-  const follow=(p,size,extent)=>size>=extent?extent/2:Math.max(size/2,Math.min(extent-size/2,p))
-  cam.x=follow(s.player.x,w/z,Grove.width*s.count)
-  cam.y=follow(s.player.y,h/z,Grove.height)
+  const {w,h,base}=cam
+  const p=s.player
+  const follow=(value,origin,size,extent)=>{
+    const margin=Math.min(size/2,extent/2)
+    return Math.max(origin+margin,Math.min(origin+extent-margin,value))
+  }
+  // Ease from an area-centered view to player tracking as adjoining paths open.
+  const neighbors=lands.slice(0,s.reveal&&s.reveal.t<2?s.count-1:s.count)
+  const left=Math.min(...neighbors.map(n=>n.x)),top=Math.min(...neighbors.map(n=>n.y))
+  const width=Math.max(...neighbors.map(n=>n.x))+Grove.width-left
+  const height=Math.max(...neighbors.map(n=>n.y))+Grove.height-top
+  cam.z=base
+  cam.x=follow(p.x,left,w/base,width)
+  cam.y=follow(p.y,top,h/base,height)
+  if(!s.reveal)return
+  const {index,t}=s.reveal,next=lands[index]
+  const u=Math.min(1,t/.95,(5-t)/1.05),mix=u*u*(3-2*u)
+  const cx=next.x+550,cy=next.y+360
+  const zoom=Math.min(base*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
+  cam.z+=(zoom-base)*mix
+  cam.x+=((cx+p.x)/2-cam.x)*mix
+  cam.y+=((cy+p.y)/2-cam.y)*mix
 }
 world.onpointerdown=e=>{
-  if(pointer||e.button!==0)return
+  if(s.reveal||pointer||e.button!==0)return
   world.setPointerCapture(e.pointerId)
   pointer={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'}
-  started=true
 }
 world.onpointermove=e=>{
   if(pointer?.id===e.pointerId){pointer.x=e.clientX;pointer.y=e.clientY}
@@ -40,12 +57,13 @@ world.onpointermove=e=>{
 world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)stop()}
 world.oncontextmenu=e=>e.preventDefault()
 onkeydown=e=>{
-  if(panel.open)return
-  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(e.key)){
-    keys.add(e.key);started=true;e.preventDefault()
+  if(panel.open||s.reveal)return
+  const k=e.key.length===1?e.key.toLowerCase():e.key
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
+    keys.add(k);e.preventDefault()
   }
 }
-onkeyup=e=>keys.delete(e.key)
+onkeyup=e=>keys.delete(e.key.length===1?e.key.toLowerCase():e.key)
 function direction(){
   if(pointer){
     const p=pointer
@@ -78,52 +96,40 @@ function row(icon,name,detail,button,action,disabled=false){
 }
 $('close').onclick=()=>panel.close()
 panel.onclose=save
-$('shop').onclick=function shop(){
-  show('Upgrades · '+style.symbol+' '+s.money)
-  for(const u of Market.offers(s)){
-    const max=!u.land&&u.level>=u.max
-    row(u.icon,u.name+(u.land?'':' · '+u.level+'/'+u.max),u.detail,max?'Max':style.symbol+' '+u.cost,()=>{
-      if(Market.buy(s,u.key)){save();if(u.land)panel.close();else shop()}
-    },max||u.cost>s.money)
-  }
-}
 $('profile').onclick=function avatar(){
   show('Your farmer')
-  for(const [k,name] of Object.entries({hats:'Hat',skin:'Skin tone',hair:'Hair',shirts:'Shirt'})){
+  for(const [k,name] of Object.entries({avatar:'Farmer',hats:'Hat',skin:'Skin tone',hair:'Hair',shirts:'Shirt'})){
     const i=s.look[k]
-    row(['🧑‍🌾','🎨','✂️','👕'][section.childElementCount],name,k==='hats'?style[k][i]:'Color '+(i+1),'Next ›',()=>{
+    row(['🙂','🧑‍🌾','🎨','✂️','👕'][section.childElementCount],name,['avatar','hats'].includes(k)?style[k][i]:'Color '+(i+1),'Next ›',()=>{
       s.look[k]=(i+1)%style[k].length;portrait.portrait(s.look);avatar()
     })
-    if(k!=='hats')section.lastChild.firstChild.style.background=style[k][i]
+    if(!['avatar','hats'].includes(k))section.lastChild.firstChild.style.background=style[k][i]
   }
   const preview=$('face').cloneNode();preview.removeAttribute('id')
   artwork(preview).portrait(s.look);preview.style='display:block;margin:auto'
   section.prepend(preview)
 }
 $('bag').onclick=()=>{
-  show('Basket · '+$('load').textContent)
-  for(const q of s.markets.slice(0,s.count))for(const id of q.m.crops){
-    row(items[id].icon,items[id].name+' × '+s.player.bag.filter(i=>i===id).length,
-      q.m.name+' · '+q.stock[id]+' stocked · '+style.symbol+Market.price(s,id)+' each')
+  show('Basket · '+Market.capacity(s)+' per item')
+  for(const q of s.markets.slice(0,s.count))for(const id of new Set([...q.m.crops,...q.m.products])){
+    const amount=Market.carried(s.player,id)
+    const info=q.m.products.includes(id)?q.stock[id]+' stocked · '+style.symbol+Market.price(s,id)+' each':
+      q.inputs[id]+' at the bakery'
+    const output=id===q.m.recipe?' · '+q.output+' baked':''
+    row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),q.m.name+' · '+q.holder[id]+' in holder · '+info+output)
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse toward your destination, use WASD or arrow keys, or touch and drag like a joystick.</p><p>Walk into a crop patch to fill your basket. Bring it beside the striped stall to unload. Each shopper waits for their full order.</p><p>Walk over the gold tray to bank sales. Buy upgrades or hire staff at each market. Follow the horizontal path between unlocked farms.</p><p>Every five orders adds one bonus coin to future orders. Tap your portrait to change outfits and the basket to inspect stock.</p>'
+  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the wooden holder. Cashiers move those items to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every five orders adds one bonus coin per sale.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
 $('symbol').textContent=style.symbol
 $('symbol').title=style.currency
 portrait.portrait(s.look)
-function arrow(p,b){
-  return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(b.y-p.y,b.x-p.x)*4/Math.PI)+8)%8]
-}
 function hud(){
-  const q=Market.current(s),p=s.player,first=q.line[0],cap=Market.capacity(s)
-  const goal=!started&&!s.sales?(matchMedia('(pointer:coarse)').matches?'Swipe to walk':'Hold mouse to walk')+' · Pick '+items[first.id].icon:
-    p.bag.length?'Bring crops to the market '+arrow(p,q.m.stand):q.cash?'Collect '+style.symbol+' '+q.cash+' by the register '+arrow(p,q.m.till):
-    q.stock[first.id]>=first.qty?'Serving the next customer…':'Harvest '+items[first.id].icon+' '+items[first.id].name+' × '+(first.qty-q.stock[first.id])+' '+arrow(p,q.m.beds.find(b=>b.id===first.id))
-  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money,load:p.bag.length+'/'+cap,goal}
+  const q=Market.current(s)
+  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money,load:s.player.bag.length+' items'}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
 let last=performance.now()
@@ -134,6 +140,7 @@ function frame(now){
     while(dt>0){
       const step=Math.min(dt,1/60)
       Market.update(s,step,...direction())
+      if(s.reveal)stop()
       dt-=step;camera()
     }
   }

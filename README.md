@@ -6,19 +6,27 @@ A small illustrated farm market for the web and iOS. All sprites are drawn local
 
 Open `index.html` or serve this directory with `python3 -m http.server 8000 --bind 127.0.0.1`. Hold the mouse toward a destination, use arrow keys or WASD, or touch and drag to steer. Release to stop.
 
-Walk into the carrots, then approach the striped market to unload. The first shopper waits for the quantity in their bubble. Walk over the gold tray next to the register to bank the proceeds. Check your basket for inventory and current prices. Each five completed orders increases the bonus on every subsequent sale by one coin.
+Approach individual plants to harvest carrots and tomatoes. Farmers and pickers must be within 50 world units of a ripe plant, animal collection spot or tree trunk. Each spot tracks its own availability. Each resource starts with its own 10-item capacity. Select the basket to check individual counts and market stock. Walk to the matching stand to unload from the side, front or back aisle. Customers wait for their full order. Inventory at the market, grocery, holder and bakery appears as stacks of up to 22 sprites per item. Open the basket to see exact quantities. Collect the coin stack next to the register. Every five completed orders adds a bonus coin to each subsequent sale.
 
-Upgrades include larger baskets, walking speed, faster and more valuable crops, pickers and automatic banking. Staff work at the market where they were hired while the game is active. Buying a farm moves you there. Walk east or west along the main road to change farms. Tap your portrait to customize the farmer.
+Stand still for a quarter second on a labeled ground tile to start paying. Walk away to pause payments. Revisit a tile to buy the next tier. The basket gains four slots per resource per tier, up to 26 each. Grow plot adds a column to every local bed and increases production speed and prices. Pickers put harvested items in their local holder. Cashiers carry those goods to the stall. You can also stop beside the holder to take goods yourself. Only the player can collect sales from the register and fund upgrades. In Hen Hollow, the cashier delivers ingredients from the holder to the bakery. Pickers bring finished cakes back to the holder for the cashier to stock at the grocery. Open dialogs pause play.
 
-Progress uses localStorage on the current device and origin. The first load imports the MVP wallet and matching unlocks where possible. Its original save is left intact. Old station stock and partial payments are not converted. Open dialogs pause play.
+| Area | Unlock route | Production |
+| --- | --- | --- |
+| Clover Meadow | Starting area | Carrots and tomatoes |
+| Sunny Acres | East from Clover Meadow | Corn stalks and strawberry bushes |
+| Hen Hollow | South from Sunny Acres | Pick up individual eggs from the straw and approach cows directly for milk cartons. The bakery consumes one of each to bake a cake in 2.5 seconds. Pick up the cake and deliver it to the grocery. |
+| Apple Vale | West from Hen Hollow | Apple trees |
+
+Buying land starts a five-second reveal. The farmer stays on the purchase tile. Walk through the new gate to enter. Select the portrait to choose a guy or girl and customize hair, clothes and skin tone.
+
+Progress uses localStorage on the current device and origin. Existing wallet, inventory and compatible upgrades carry forward. The old Hen Hollow moves south of Sunny Acres and its stocked eggs become bakery inputs. Walking speed upgrades are retired. Partial ground payments, bakery ingredients and work in progress survive reloads.
 
 ## Extend the game
 
-- Edit `web/world.js` for the item catalog, currency label and symbol, avatar palettes, maps and upgrade definitions. The initial visual layout supports one or two crop beds per area. Add a map by appending a unique ID, name, integer seed, crop IDs and cost. Keep existing map order for save compatibility.
-- The map generator reserves the market, walking corridors and planting sites, then uses seeded interpolated value noise to place collidable forest edges. Change `generate` and `walkable` together when introducing a new layout.
-- New crops automatically get price and production upgrades and customer orders. They use their icon until you add a custom sprite to `fruit` in `web/art.js`. Customize the farmer in `person` and the currency drawing in `coin`.
-- Upgrades use an effect, gain, maximum level and base cost. Each level doubles the next price. Existing effects include capacity, speed, picker, bank and crop IDs. Set local for per-market purchases. Implement new job behavior in `web/game.js` and expose its upgrade in the catalog.
-- `web/app.js` handles pointer capture, camera, saves, dialogs and the animation loop. `web/style.css` controls the responsive HUD.
+- Edit `web/world.js` for the item catalog, recipes, currency label, avatar palettes and upgrade tile locations. Map order controls unlock order and saved progress. Append maps on unoccupied grid cells sharing an edge with the previous map. Reserve the gate tile and corridor when placing upgrades.
+- Each map supports one or two sources. Supply a source type and sprite for new items. The market sells local crops by default. Set a map's recipe to the output item ID to route its crops through a processor. Define input quantities and duration in `recipes`. The current bakery layout fits two inputs and one output.
+- Map generation uses seeded value noise around the edges. Keep `generate`, `walkable` and the terrain renderer aligned when changing a layout.
+- `web/game.js` handles payment, inventory, production, workers, customers and saves. Add upgrade definitions to the catalog and apply their effects using the saved level. `web/art.js` draws sources, stalls, characters and transfers. `web/app.js` handles steering, camera transitions, saves and dialogs.
 
 ## Swift app
 
@@ -29,10 +37,10 @@ Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an 
 | Requirement | Implementation | Evidence |
 | --- | --- | --- |
 | Map generation, obstacles and connections | web/world.js | tests/game.test.js checks seeds, boundaries and travel |
-| Mouse, touch, camera and draw loop | web/app.js, web/art.js | tests/controls.test.js runs both input paths with simulated frames |
+| Mouse, touch, camera and draw loop | web/app.js, web/art.js | tests/controls.test.js runs mouse, touch, keyboard and camera checks with simulated frames |
 | Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from spawn to a paid order |
-| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises three farms, caps and persistence |
-| HUD, shop and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
+| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises four farms, staged payments, mixed inventory, crafting and persistence |
+| HUD, basket and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
 | iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
 
 Run `node --test tests/*.test.js` with Node 22 or later. Run the browser check on a clean local origin by visiting `/tests/browser.html` on the local server. It expects a fresh farm. Playtest touch steering on a device before release.
