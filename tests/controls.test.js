@@ -6,7 +6,7 @@ function browser(w,h,save=null){
   const elements={},noop=()=>{},context=new Proxy({},{
     get(obj,key){return obj[key]??noop}
   })
-  const node=()=>({setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const node=()=>({children:[],append(el){this.children.push(el)},setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
   const surfaces=[]
   let frame,clock=0
   const sandbox=vm.createContext({
@@ -134,4 +134,23 @@ test('reset after loading a stocked farm reuses pristine locked previews',()=>{
   const previews=b=>b.surfaces.filter(c=>c.width===1100).map(c=>c.fills)
   assert.equal(previews(fresh).length,3)
   assert.deepEqual(previews(loaded),previews(fresh))
+})
+
+test('basket HUD groups restored products and tracks changes even with the same total',()=>{
+  const {read,tick,p}=browser(390,844,{count:4,bag:['tomato','carrot','cake','carrot']})
+  const contents=()=>read("$('contents').children.filter(el=>!el.hidden).map(el=>el.textContent).join(', ')")
+  assert.equal(read("$('load').textContent"),'4 items')
+  assert.equal(contents(),'🥕 2, 🍅 1, 🍰 1')
+  p.bag[0]='cake'
+  tick()
+  assert.equal(contents(),'🥕 2, 🍰 2')
+  p.bag.splice(1)
+  tick()
+  assert.equal(read("$('load').textContent"),'1 item')
+  assert.equal(contents(),'🍰 1')
+  p.bag.length=0
+  tick()
+  assert.equal(contents(),'')
+  assert.equal(read("$('contents').hidden"),true)
+  assert.equal(read("$('load').textContent"),'0 items')
 })

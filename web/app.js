@@ -192,10 +192,38 @@ function coinIcon(icon=document.createElement('canvas')){
 }
 coinIcon($('symbol'))
 portrait.portrait(s.look)
+// Keep the order stable as products enter and leave the basket.
+const basketSlots=Object.entries(items).map(([id,item])=>{
+  const slot=document.createElement('span')
+  slot.title=item.name
+  slot.hidden=true
+  $('contents').append(slot)
+  return {id,item,slot,count:0}
+})
+let lastBag
+function updateBasket(bag){
+  if(lastBag?.length===bag.length&&bag.every((id,i)=>lastBag[i]===id))return
+  lastBag=bag.slice()
+  const counts=new Map()
+  for(const id of bag)counts.set(id,(counts.get(id)||0)+1)
+  for(const entry of basketSlots){
+    const count=counts.get(entry.id)||0
+    if(entry.count===count)continue
+    entry.count=count
+    entry.slot.hidden=!count
+    entry.slot.textContent=count?entry.item.icon+' '+count:''
+  }
+  const total=bag.length+(bag.length===1?' item':' items')
+  $('load').textContent=total
+  const labels=basketSlots.filter(e=>e.count).map(e=>e.item.name+' '+e.count)
+  $('contents').hidden=!bag.length
+  $('bag').setAttribute('aria-label',['Basket',total,...labels].join(', '))
+}
 function hud(){
+  updateBasket(s.player.bag)
   $('map').disabled=!!s.reveal
   const q=Market.current(s)
-  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money,load:s.player.bag.length+' items'}
+  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
 let last=performance.now()

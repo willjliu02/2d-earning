@@ -93,6 +93,17 @@ async function check(width,height){
   const rect=id=>el(id).getBoundingClientRect()
   assert(rect('profile').right<=doc.querySelector('.wallet').getBoundingClientRect().left,'header overlap')
   assert(!el('goal')&&!el('shop'),'on-map upgrades only')
+  const game=frame.contentWindow
+  const ids=['carrot','tomato','berry','corn','egg','milk','cake','apple']
+  game.updateBasket(ids.flatMap(id=>Array(26).fill(id)))
+  assert(el('contents').querySelectorAll('span:not([hidden])').length===8,'all item counts')
+  assert(el('bag').getAttribute('aria-label').includes('Carrot 26'),'accessible count')
+  assert(rect('bag').right<=rect('map').left&&rect('reset').right<=width,'basket layout')
+  for(const slot of el('contents').children){
+    const r=slot.getBoundingClientRect()
+    assert(r.left>=rect('bag').left&&r.right<=rect('bag').right,'item fits in basket')
+  }
+  game.hud()
   frame.remove()
 }
 (async()=>{
