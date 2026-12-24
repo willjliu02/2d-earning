@@ -133,7 +133,7 @@ const Market = (() => {
         }
       }
       for(const [i,w] of q.workers.entries()){
-        if(!w.target||(!w.bag.length&&w.target===m.stand)){
+        if(!w.target||(!w.bag.length&&!q.ready[w.target.id])){
           const need=q.line[0].id
           w.target=m.beds.find(b=>b.id===need&&q.ready[b.id]&&q.stock[b.id]<3)||
             m.beds.filter(b=>q.ready[b.id]).sort((a,b)=>q.stock[a.id]-q.stock[b.id])[0]||m.beds[i%m.beds.length]
@@ -148,7 +148,7 @@ const Market = (() => {
       q.cool-=dt
       if(q.cool<=0&&dist(c,m.queue[0])<2&&q.stock[c.id]>=c.qty){
         q.stock[c.id]-=c.qty
-        const amount=c.qty*price(s,c.id)
+        const amount=c.qty*price(s,c.id)+Math.floor(s.sales/5)
         q.cash+=amount;s.sales++
         fly(s,c.id,m.stand,c)
         fly(s,'cash',c,m.till,'+'+amount)

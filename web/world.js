@@ -17,7 +17,7 @@ const Grove = (() => {
     {id:'boots',name:'Walking boots',icon:'🥾',cost:45,detail:'+20% walking speed',max:3},
     {id:'helper',name:'Hire a picker',icon:'🧑‍🌾',cost:65,detail:'Harvest and restock this market',max:2,local:true},
     {id:'cashier',name:'Hire a cashier',icon:'💰',cost:120,detail:'Bank sales here automatically',max:1,local:true},
-    ...Object.entries(items).map(([id,item])=>({id,name:item.name+' seeds',icon:item.icon,
+    ...Object.entries(items).map(([id,item])=>({id,name:item.name+(id==='egg'?' feed':' seeds'),icon:item.icon,
       cost:item.price*5, detail:'Faster production and +50% value',max:4,crop:true}))
   ]
   const style = {currency:'Coins',symbol:'🪙',shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
@@ -32,12 +32,15 @@ const Grove = (() => {
   function generate(m,index){
     const x=index*width, scenery=[]
     // Reserve a clearing plus east/west corridors. Layer seeded value noise along the edges.
-    for(let j=-10;j<=22;j++)for(let i=0;i<19;i++){
+    for(let j=-10;j<=22;j++)for(let i=0;i<=19;i++){
       const n=noise(i/3,j/3,m.seed), r=random(m.seed+i*43+j*107)
-      const px=i*58+25*r,py=j*55+20*r
+      const px=i*56+25*r,py=j*55+20*r
       if(py>110 && py<641 && (px>90 && px<1010 || Math.abs(py-380)<95)) continue
-      if(py>50+n*72 && py<700-n*56 && px>85*n && px<1100-85*n)continue
+      if(py>50+n*72 && py<700-n*56 && px>85*n && px<1100-100*n)continue
       scenery.push({x:x+px,y:py,kind:r<.27?'bush':'tree',size:.73+.5*r,radius:r<.27?26:32})
+    }
+    for(const [bx,y] of [[127,205],[973,224],[158,585],[933,519],[625,613],[425,143]]){
+      scenery.push({x:x+bx,y,kind:'bush',size:1,radius:26,flowers:true})
     }
     const beds=m.crops.map((id,k)=>({id,x:x+310,y:258+k*214,w:286,h:148}))
     return {...m,index,x,scenery,beds,stand:{x:x+758,y:320,w:216,h:72},
@@ -46,7 +49,7 @@ const Grove = (() => {
   }
   const lands=maps.map(generate)
   function walkable(x,y,count){
-    if(x<30||x>width*count-30||y<105||y>655)return false
+    if(x<30||x>width*count-30||y<148||y>621)return false
     const m=lands[Math.floor(x/width)],local=x-m.x
     if((local<100||local>1000)&&Math.abs(y-380)>75)return false
     if(Math.abs(x-m.stand.x)<116 && Math.abs(y-m.stand.y)<48)return false

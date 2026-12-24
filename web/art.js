@@ -152,9 +152,10 @@ function artwork(canvas){
     for(const y of [135,663])for(let x=118;x<970;x+=86){
       planks(x,y-22,87,13);planks(x,y-37,87,13);planks(x-7,y-50,17,52)
     }
-    for(const t of m.scenery)if(t.y>-100&&t.y<830)
+    for(const t of m.scenery)if(!t.flowers&&t.y>-100&&t.y<830)
       at(t.x-m.x,t.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
-    for(const [x,y] of [[127,205],[973,224],[158,585],[933,519],[625,613],[425,143]]){
+    for(const {x:wx,y} of m.scenery.filter(t=>t.flowers)){
+      const x=wx-m.x
       at(x,y,()=>tree({kind:'bush',size:1}),.65)
       for(let i=0;i<6;i++)oval(x+rand(i)*45-23,y-rand(i+90)*25,3,3,i%2?'#ffacbf':cream)
     }
@@ -225,6 +226,15 @@ function artwork(canvas){
     c.lineJoin=c.lineCap='round'
     c.fillStyle='#90cf54';c.fillRect(0,0,w,h)
     c.save();c.translate(w/2-x*z,h/2-y*z);c.scale(z,z)
+    // Extend the forest beyond the play area on wide and tall screens.
+    const left=x-w/(2*z),right=x+w/(2*z)
+    for(let j=Math.floor((y-h/(2*z))/60);j<=(y+h/(2*z)+140)/60;j++){
+      for(let i=Math.floor(left/65)-1;i<=right/65+1;i++){
+        const r=random(i+897*j),px=i*65,py=j*60+r*20
+        if(px>=0&&px<=s.count*1100&&py>0&&py<755)continue
+        at(px,py,()=>tree({size:r+.5}),.9+.3*r)
+      }
+    }
     const visible=s.markets.slice(0,s.count).filter(q=>Math.abs(q.m.x+550-x)<550+w/z/2)
     for(const {m} of visible)at(m.x,0,()=>landscape(m))
     for(const q of visible){
