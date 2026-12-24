@@ -29,10 +29,18 @@ function artwork(canvas){
   }
   function shadow(w,h){oval(3,1,w,h,'#334e3c44')}
   function coin(x,y,r=12){
-    oval(x,y+2,r,r,'#ce741b',ink)
-    oval(x,y,r,r,'#ffda37','#bb6712')
-    oval(x,y,r*.68,r*.68,'#ffb717','#fff698',1.6)
-    text('★',x,y,r*1.2,'#fff5a5')
+    // Scale the whole emblem, including the rim and star, for every surface.
+    at(x,y,()=>{
+      oval(0,2,12,12,'#ce741b',ink)
+      oval(0,0,12,12,'#ffda37','#bb6712')
+      oval(0,0,8.3,8.3,'#ffad14','#fff698',1.6)
+      c.beginPath()
+      for(let i=0;i<10;i++){
+        const angle=i*Math.PI/5,radius=i%2?3.4:7.5
+        c.lineTo(Math.sin(angle)*radius,-Math.cos(angle)*radius)
+      }
+      paint('#fff9c0')
+    },r/12)
   }
   function leaf(x,y,a,k=1){
     oval(x,y,5*k,11*k,'#55bf42','#246737',1.6,a)
@@ -393,7 +401,7 @@ function artwork(canvas){
     planks(-109,-12,218,16)
     box(36,-72,57,35,6,'#42656a',ink,3)
     box(42,-83,44,24,4,'#214044',ink)
-    text('$$',64,-70,15,'#abff87')
+    coin(64,-72,8)
     for(let i=0;i<5;i++)box(42+9*i,-52,6,5,1,cream)
     for(let i=0;i<9;i++){
       const color=i%2?cream:red,x=i*28-126
@@ -442,6 +450,7 @@ function artwork(canvas){
         oval(wallet.x,p.y-16-i*4,13,6,'#eba627','#a66716',1.5)
         oval(wallet.x,p.y-18-i*4,12,5,'#ffde36','#fff09a',1)
       }
+      if(wallet.n)coin(wallet.x,p.y-16-wallet.n*4,11)
       if(!p.bag.length)at(p.x,p.y-118+4*Math.sin(s.time*4),()=>{
         line([-9,-7,0,1,9,-7],ink,10);line([-9,-7,0,1,9,-7],'#fff353',6)
       })
@@ -479,13 +488,13 @@ function artwork(canvas){
       at(m.till.x,m.till.y,()=>{
         box(-33,-29,66,51,12,'#976038',ink,3)
         box(-31,-31,62,45,10,'#ffcb63',ink,2)
-        text('$',0,-8,25,wood)
         const n=Math.min(34,q.cash)
         for(let i=0;i<n;i++){
           oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
           oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
         }
-        if(n)text(q.cash,0,-28-n*5,21,cream,ink)
+        coin(0,-10-n*5,15)
+        if(n)text(q.cash,0,-40-n*5,21,cream,ink)
       })
       for(const a of [...q.line,...q.leaving]){
         at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
@@ -531,5 +540,5 @@ function artwork(canvas){
     const dx=touch.x-touch.ox,dy=touch.y-touch.oy,k=Math.min(1,40/Math.hypot(dx,dy))
     oval(touch.ox+dx*k,touch.oy+dy*k,18,18,'#ffffffca',ink)
   }
-  return {draw,portrait,joystick}
+  return {draw,portrait,joystick,coin}
 }

@@ -148,19 +148,29 @@ $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
   for(const q of s.markets.slice(0,s.count))for(const id of new Set([...q.m.crops,...q.m.products])){
     const amount=Market.carried(s.player,id)
-    const info=q.m.products.includes(id)?q.stock[id]+' stocked · '+style.symbol+Market.price(s,id)+' each':
-      q.inputs[id]+' at the bakery'
-    const output=id===q.m.recipe?' · '+q.output+' baked':''
-    row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),q.m.name+' · '+q.holder[id]+' in holder · '+info+output)
+    const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
+      q.m.name+' · '+q.holder[id]+' in holder · ')
+    const detail=entry.querySelector('small')
+    if(q.m.products.includes(id)){
+      detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
+      if(id===q.m.recipe)detail.append(' · '+q.output+' baked')
+    }else detail.append(q.inputs[id]+' at the bakery')
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers move those items to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
+  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers carry up to 10 of each item per trip to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
-$('symbol').textContent=style.symbol
-$('symbol').title=style.currency
+function coinIcon(icon=document.createElement('canvas')){
+  icon.width=icon.height=96
+  icon.className='coin'
+  icon.setAttribute('role','img')
+  icon.setAttribute('aria-label',style.currency)
+  artwork(icon).coin(48,45,39)
+  return icon
+}
+coinIcon($('symbol'))
 portrait.portrait(s.look)
 function hud(){
   const q=Market.current(s)

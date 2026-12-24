@@ -4,7 +4,8 @@ const Market = (() => {
   const actor=(x,y)=>({x,y,bag:[],step:0,face:1,timer:0})
   const number=(n,max=1e12)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.floor(n))):0
   const current=s=>s.markets[locate(s.player.x,s.player.y,s.count).index]
-  const capacity=s=>10+4*s.levels.basket
+  const startingCapacity=10
+  const capacity=s=>startingCapacity+4*s.levels.basket
   const carried=(a,id)=>a.bag.filter(v=>v===id).length
   const level=(s,m,id)=>s.levels[m.id+'-'+id]
   const columns=(s,m)=>4+level(s,m,'garden')
@@ -294,31 +295,21 @@ const Market = (() => {
   function restock(s,q,dt){
     const {m,cashier:w,holder}=q
     if(!w)return
-    const id=w.bag[0]
-    if(id){
-      // Carry a matching ingredient pair on a single bakery trip.
-      const sell=m.products.includes(id)
-      if(!sell&&w.bag.length===1&&dist(w,m.holder)<=pickupRadius){
-        const other=m.crops.find(key=>key!==id&&holder[key])
-        if(other){
-          w.timer-=dt
-          if(w.timer<=0)take(s,w,m.holder,holder,other)
-          return
-        }
-      }
-      const dest=sell?{x:m.x+626,y:m.y+396}:{x:m.x+930,y:m.y+578}
-      if(arrive(w,m,dest,dt))unload(s,w,sell?m.stand:m.baker,sell?q.stock:q.inputs)
-      return
-    }
+    // Load a single destination per trip. Player basket upgrades do not affect staff.
     const order=q.line[0]?.id
-    const waiting=Object.keys(holder).filter(key=>holder[key])
-    const supply=m.recipe?q.inputs:q.stock
-    const next=holder[order]?order:waiting.sort((a,b)=>supply[a]-supply[b])[0]
-    if(!next){
-      arrive(w,m,{x:m.x+626,y:m.y+396},dt)
+    const sell=w.bag.length?m.products.includes(w.bag[0]):m.products.some(id=>holder[id])
+    const store=sell?q.stock:q.inputs
+    const available=Object.keys(store).filter(id=>holder[id]&&carried(w,id)<startingCapacity)
+    const supply=id=>store[id]+carried(w,id)
+    const next=available.includes(order)&&supply(order)<q.line[0].qty?order:
+      available.sort((a,b)=>supply(a)-supply(b))[0]
+    if(next&&(!w.bag.length||dist(w,m.holder)<=pickupRadius)){
+      const pickup={x:m.holder.x+24,y:m.holder.y+39}
+      if(arrive(w,m,pickup,dt))take(s,w,m.holder,holder,next)
       return
     }
-    if(arrive(w,m,{x:m.holder.x+24,y:m.holder.y+39},dt))take(s,w,m.holder,holder,next)
+    const dest=sell||!w.bag.length?{x:m.x+626,y:m.y+396}:{x:m.x+930,y:m.y+578}
+    if(arrive(w,m,dest,dt)&&w.bag.length)unload(s,w,sell?m.stand:m.baker,store)
   }
   function trade(s,q,dt){
     const {m}=q,opening=s.reveal?.index===m.index

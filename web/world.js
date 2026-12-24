@@ -23,7 +23,7 @@ const Grove = (() => {
     {id:'helper',name:'Picker',cost:65,max:2,x:437,y:597,local:true},
     {id:'cashier',name:'Cashier',cost:120,max:1,x:550,y:195,local:true}
   ]
-  const style={currency:'Coins',symbol:'🪙',avatar:['Guy','Girl'],shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
+  const style={currency:'Coins',avatar:['Guy','Girl'],shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
     cut:[
       ['Classic','Side sweep','Curls','Center part','Locs','Mullet','Spikes'],
       ['Pigtails','Long waves','Ringlets','Bob','Braids','Ponytail','Space buns']

@@ -6,7 +6,7 @@ function browser(w,h){
   const elements={},noop=()=>{},context=new Proxy({},{
     get(obj,key){return obj[key]??noop}
   })
-  const node=()=>({showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const node=()=>({setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
   let frame,clock=0
   const sandbox=vm.createContext({
     innerWidth:w,innerHeight:h,devicePixelRatio:2,

@@ -246,3 +246,21 @@ test('each farmer has seven distinct, saveable hairstyles',()=>{
     }
   }
 })
+test('cashier loads the starting allowance per product and delivers partial loads',()=>{
+  const s=M.create({levels:{'meadow-cashier':1,basket:4}}),q=M.current(s),w=q.cashier
+  const limit=M.capacity(M.create())
+  assert.equal(limit,10)
+  Object.assign(q.holder,{carrot:14,tomato:3})
+  for(let i=0;i<600;i++){
+    run(s,1/60)
+    if(w.bag.length&&M.dist(w,q.m.holder)>M.pickupRadius)break
+  }
+  assert.equal(M.carried(w,'carrot'),limit)
+  assert.equal(M.carried(w,'tomato'),3)
+  assert.deepEqual(q.holder,{carrot:4,tomato:0})
+  run(s,16)
+  assert.equal(w.bag.length,0)
+  assert.equal(q.holder.carrot,0)
+  assert.ok(s.sales>0)
+  assert.equal(s.money,0)
+})
