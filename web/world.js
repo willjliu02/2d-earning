@@ -51,7 +51,7 @@ const Grove = (() => {
     const path=maps[index+1]&&paths.at(-1)
     const gate=path&&{...point(550+path.dx*456,path.dy?360+path.dy*237:388),dx:path.dx,dy:path.dy}
     return {...m,index,x,y,scenery,beds,paths,gate,products:m.recipe?[m.recipe]:m.crops,
-      stand:point(736,342),till:point(902,382),baker:m.recipe?point(930,537):null,
+      holder:point(543,258),stand:point(736,342),till:point(902,382),baker:m.recipe?point(930,537):null,
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(990,615),exit:point(1010,438)}
   }
   const lands=maps.map(generate)

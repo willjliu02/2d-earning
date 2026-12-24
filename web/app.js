@@ -115,12 +115,12 @@ $('bag').onclick=()=>{
     const amount=Market.carried(s.player,id)
     const info=q.m.products.includes(id)?q.stock[id]+' stocked · '+style.symbol+Market.price(s,id)+' each':
       q.inputs[id]+' at the bakery'
-    row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),q.m.name+' · '+info)
+    row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),q.m.name+' · '+q.holder[id]+' in holder · '+info)
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Walk beside a source to collect goods. Deliver them at the matching stall, including from the back aisle. Collect the gold stack beside the register.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every five orders adds one bonus coin per sale.</p>'
+  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the wooden holder. Cashiers move those items to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every five orders adds one bonus coin per sale.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
 $('symbol').textContent=style.symbol

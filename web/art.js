@@ -207,7 +207,7 @@ function artwork(canvas){
       for(const i of [-1,1])oval(i*6,-22,2,2,ink)
     }
   }
-  function field(b,count,cols,time){
+  function field(b,sites,cols,time){
     const half=cols*30+6,source=items[b.id].source
     shadow(half,62)
     box(-half,-74,half*2,159,22,'#96512f','#723e25',3)
@@ -215,24 +215,24 @@ function artwork(canvas){
     const pasture=['cow','hen','tree'].includes(source)
     box(9-half,-67,half*2-18,134,15,pasture?'#afdb62':'#aa5e38','#844326',3)
     if(pasture){
-      for(let i=0;i<cols-1;i++){
-        const x=(i-(cols-2)/2)*60
+      for(let i=0;i<cols;i++){
+        const x=sites[i*3].x-b.x
+        const count=sites.slice(i*3,i*3+3).filter(site=>site.ready).length
         if(source==='tree'){
-          at(x,-5,()=>tree({kind:'tree',size:.9}),.77)
-          for(let j=0;j<4&&i*4+j<count;j++)fruit(b.id,x-17+j%2*32,-68+Math.floor(j/2)*25,.6)
+          at(x,-5,()=>tree({kind:'tree',size:.9}),.66)
+          for(let j=0;j<count;j++)fruit(b.id,x-15+j*15,-46-(j%2)*19,.6)
         }else{
-          at(x,-4+4*Math.sin(time+i),()=>animal(source==='hen',time*3+i),.86)
+          at(x,-4+4*Math.sin(time+i),()=>animal(source==='hen',time*3+i),.75)
+          for(let j=0;j<count;j++)fruit(b.id,x+(j-(count-1)/2)*14,25,.53)
         }
       }
-      if(source!=='tree')for(let i=0;i<Math.min(count,cols);i++)fruit(b.id,(i-(cols-1)/2)*48,30,.79)
       planks(8-half,49,half*2-16,12)
-      text(count,half-32,31,18,cream,ink)
     }else for(let j=0;j<3;j++){
       const y=j*42-39
       box(15-half,y-18,half*2-30,35,17,'#814328')
       box(15-half,y-20,half*2-30,30,15,'#be7548')
       for(let i=0;i<cols;i++){
-        const x=(i-(cols-1)/2)*56
+        const x=sites[i*3+j].x-b.x
         oval(x,y+5,22,7,'#72371e')
         if(source==='stalk'||source==='vine'){
           line([x,y+6,x,y-30],'#306b2f',4)
@@ -240,7 +240,7 @@ function artwork(canvas){
         }
         if(source==='bush')oval(x,y-5,23,14,'#4eac36','#266c3a')
         for(const h of [-1,1])leaf(x+h*13,y-3,h*1.1,.96)
-        if(j*cols+i<count)fruit(b.id,x,y-(source==='stalk'?13:6),1.04)
+        if(sites[i*3+j].ready)fruit(b.id,x,y-(source==='stalk'?13:6),1.04)
       }
     }
     at(31-half,60,()=>{
@@ -351,14 +351,29 @@ function artwork(canvas){
     }
     for(const q of visible){
       const {m}=q
-      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.ready[b.id],Market.columns(s,m),s.time))
+      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),s.time))
       for(const u of Market.pads(s,q))pad(s,u)
       if(m.gate&&m.index===s.count-1)gate(m,0)
       if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
       if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
       if(behind&&Market.current(s)===q)farmer()
       at(m.stand.x,m.stand.y,()=>stand(q))
-      if(Market.level(s,m,'cashier'))at(m.stand.x+111,m.stand.y+3,()=>person({face:-1,bag:[]},{skin:2,shirts:1,hair:1,hats:1}),.78)
+      if(q.workers.length||q.cashier||Object.values(q.holder).some(Boolean)){
+        at(m.holder.x,m.holder.y,()=>{
+          const ids=Object.keys(q.holder),height=ids.length*27
+          shadow(37,10)
+          box(-36,-height,72,height+8,7,wood,ink,3)
+          ids.forEach((id,i)=>{
+            const y=-height+17+i*27
+            box(-31,y-12,62,23,4,'#633a28')
+            fruit(id,-17,y,.54)
+            text(q.holder[id],11,y,14,cream)
+          })
+          planks(-38,-height-22,76,23)
+          text('HOLDER',0,-height-10,12,cream,ink)
+        })
+      }
+      if(q.cashier)at(q.cashier.x,q.cashier.y,()=>person(q.cashier,{skin:2,shirts:1,hair:1,hats:1}),.92)
       at(m.till.x,m.till.y,()=>{
         box(-33,-29,66,51,12,'#976038',ink,3)
         box(-31,-31,62,45,10,'#ffcb63',ink,2)

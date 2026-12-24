@@ -40,7 +40,7 @@ test('stall blocks counter, canopy and sides while rear aisle accepts goods',()=
 test('separate capacity and delivery filtering even with mixed bags',()=>{
   const s=M.create({count:2}),q=M.current(s)
   for(const m of G.lands.slice(0,2))for(const b of m.beds){
-    place(s,b);run(s,2)
+    for(const dx of [-84,-28,28,84]){place(s,{x:b.x+dx,y:b.y});run(s,.6)}
     assert.equal(M.carried(s.player,b.id),10)
   }
   assert.equal(s.player.bag.length,40)
@@ -55,9 +55,9 @@ test('separate capacity and delivery filtering even with mixed bags',()=>{
 test('walk to carrots, serve, pick up coins individually and regrow',()=>{
   const s=M.create(),q=M.current(s)
   run(s,.75,-1,-1);run(s,1.9)
-  assert.equal(s.player.bag.length,10)
+  assert.equal(s.player.bag.length,2)
   run(s,.38,1);run(s,.48,0,1);run(s,.46,1);run(s,1.6)
-  assert.equal(q.stock.carrot,9)
+  assert.equal(q.stock.carrot,1)
   assert.equal(q.line[0].id,'tomato')
   assert.equal(q.cash,6);assert.equal(s.money,0)
   place(s,q.m.till);run(s,1/60)
@@ -116,8 +116,12 @@ test('pickers and cashiers automate all four markets including bakery',()=>{
   }
   const before=s.money
   run(s,100)
-  assert.ok(s.money>before+350)
-  assert.ok(s.markets.every(q=>q.serial>6))
+  assert.equal(s.money,before)
+  assert.equal(s.earned,0)
+  assert.ok(s.markets.every(q=>q.serial>6&&q.cash>0))
+  const q=s.markets[0]
+  place(s,q.m.till);run(s,1/60)
+  assert.equal(s.money,before+1)
 })
 test('old Hen Hollow saves migrate, invalid inventory drops and avatar persists',()=>{
   const s=M.create({count:3,x:2600,y:400,look:{avatar:1},markets:[{},{},{stock:{egg:6}}]})
@@ -127,4 +131,58 @@ test('old Hen Hollow saves migrate, invalid inventory drops and avatar persists'
   assert.equal(M.create({money:44,unlocked:{helper:true}}).markets[0].workers.length,1)
   const bad=M.create({count:-5,x:99999,y:200,bag:['poison'],money:-20})
   assert.equal(bad.count,1);assert.deepEqual(bad.player.bag,[]);assert.equal(bad.money,0)
+})
+test('picker alone fills a persistent holder, never the market or wallet',()=>{
+  const s=M.create({levels:{'meadow-helper':1}}),q=M.current(s)
+  run(s,30)
+  assert.ok(q.holder.carrot>0&&q.holder.tomato>0)
+  assert.deepEqual(q.stock,{carrot:0,tomato:0})
+  assert.equal(s.sales+q.cash+s.money,0)
+  const copy=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  assert.deepEqual(M.current(copy).holder,q.holder)
+  place(copy,q.m.holder);run(copy,.1)
+  assert.equal(copy.player.bag.length,1)
+})
+test('cashier cannot harvest or bank and saves retain in-transit goods',()=>{
+  let s=M.create({levels:{'meadow-cashier':1}}),q=M.current(s)
+  run(s,20)
+  assert.equal(q.ready.carrot,12);assert.equal(s.sales,0)
+  q.holder.carrot=1
+  for(let i=0;i<180&&!q.cashier.bag.length;i++)run(s,1/60)
+  assert.deepEqual(q.cashier.bag,['carrot'])
+  assert.equal(q.holder.carrot,0)
+  assert.equal(q.stock.carrot,0)
+  s=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  run(s,10)
+  assert.equal(s.sales,1);assert.equal(M.current(s).cash,6);assert.equal(s.money,0)
+})
+test('pickup range is radial and specific to each collectible, even after reloading',()=>{
+  const s=M.create(),q=M.current(s),site=q.sites.carrot[0]
+  place(s,{x:site.x-40,y:site.y-40});run(s,.5)
+  assert.equal(s.player.bag.length,0)
+  place(s,{x:site.x-M.pickupRadius,y:site.y});run(s,1)
+  assert.equal(s.player.bag.length,1)
+  assert.equal(site.ready,false)
+  const copy=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  run(copy,1);assert.equal(copy.player.bag.length,1)
+  assert.equal(M.current(copy).sites.carrot[0].ready,false)
+  place(copy,q.sites.carrot.at(-1));run(copy,.1)
+  assert.equal(copy.player.bag.length,2)
+})
+test('pickers walk within range of each source before harvesting',()=>{
+  const s=M.create({count:4,levels:Object.fromEntries(G.lands.map(m=>[m.id+'-helper',1]))})
+  const seen=new Set()
+  for(let i=0;i<60*30;i++){
+    const before=s.markets.map(q=>q.workers[0].bag.length)
+    run(s,1/60)
+    s.markets.forEach((q,j)=>{
+      const w=q.workers[0]
+      if(w.bag.length<=before[j])return
+      const id=w.bag.at(-1),event=s.events.find(e=>e.id===id&&e.t===0&&e.toX===w.x)
+      assert.ok(event)
+      assert.ok(M.dist(w,{x:event.x,y:event.y+38})<=M.pickupRadius)
+      seen.add(id)
+    })
+  }
+  assert.deepEqual(seen,new Set(G.lands.flatMap(m=>m.crops)))
 })

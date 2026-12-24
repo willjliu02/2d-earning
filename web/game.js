@@ -8,6 +8,24 @@ const Market = (() => {
   const carried=(a,id)=>a.bag.filter(v=>v===id).length
   const level=(s,m,id)=>s.levels[m.id+'-'+id]
   const columns=(s,m)=>4+level(s,m,'garden')
+  const pickupRadius=50
+  // One site per collectible, in column order so expansion preserves depleted slots.
+  function sitesFor(b,cols,remaining,flags){
+    const source=items[b.id].source
+    const pasture=['cow','hen','tree'].includes(source)
+    return Array.from({length:cols*3},(_,i)=>({
+      id:b.id,x:b.x+(Math.floor(i/3)-(cols-1)/2)*56,
+      y:b.y+(pasture?(source==='tree'?-5:25):i%3*42-39),
+      ready:Array.isArray(flags)&&typeof flags[i]==='boolean'?flags[i]:i<remaining
+    }))
+  }
+  function nearest(q,b,a){
+    let best=null
+    for(const site of q.sites[b.id]){
+      if(site.ready&&(!best||dist(a,site)<dist(a,best)))best=site
+    }
+    return best
+  }
   const price=(s,id)=>{
     const m=lands.find(m=>m.products.includes(id))
     return Math.ceil(items[id].price*(1+.5*s.levels[id]+.25*level(s,m,'garden')))
@@ -38,20 +56,25 @@ const Market = (() => {
       player.x=lands[2].x+547;player.y=lands[2].y+390
     }
     for(const m of lands){
-      const old=save.markets?.[m.index],stock={},ready={},growth={},inputs={}
+      const old=save.markets?.[m.index],stock={},ready={},sites={},growth={},inputs={},holder={}
+      for(const id of [...m.crops,...m.products])holder[id]=number(old?.holder?.[id])
       for(const id of m.products)stock[id]=number(old?.stock?.[id])
-      for(const id of m.crops){
-        ready[id]=number(old?.ready?.[id]??columns(s,m)*3,columns(s,m)*3)
+      for(const b of m.beds){
+        const id=b.id,n=columns(s,m)
+        sites[id]=sitesFor(b,n,number(old?.ready?.[id]??n*3,n*3),old?.sites?.[id])
+        ready[id]=sites[id].filter(site=>site.ready).length
         growth[id]=0
         if(m.recipe)inputs[id]=number(old?.inputs?.[id]??old?.stock?.[id])
       }
-      const q={m,stock,ready,growth,inputs,output:number(old?.output),baking:Number.isFinite(old?.baking)?Math.max(0,old.baking):0,
+      const q={m,stock,sites,holder,cashier:null,ready,growth,inputs,output:number(old?.output),baking:Number.isFinite(old?.baking)?Math.max(0,old.baking):0,
         cash:number(old?.cash),workers:[],line:[],leaving:[],serial:number(old?.serial),cool:0,coinTimer:0}
       s.markets.push(q)
       if(m.index<s.count){
         for(let i=0;i<3;i++)spawn(q,true)
         hire(s,q)
-        q.workers.forEach((w,i)=>w.bag=packed(old?.bags?.[i]))
+        const localBag=bag=>packed(bag).filter(id=>Object.hasOwn(holder,id))
+        q.workers.forEach((w,i)=>w.bag=localBag(old?.bags?.[i]))
+        if(q.cashier)q.cashier.bag=localBag(old?.cashierBag)
         for(const u of pads(s,q))s.paid[u.key]=number(save.paidPads?.[u.key],u.cost-1)
       }
     }
@@ -60,10 +83,12 @@ const Market = (() => {
   function snapshot(s){
     const {money,earned,sales,count,look,levels,player:{x,y,bag}}=s
     return {money,earned,sales,count,look,levels,x,y,bag,paidPads:s.paid,markets:s.markets.map(q=>({
-      stock:q.stock,ready:q.ready,inputs:q.inputs,output:q.output,baking:q.baking,
+      sites:Object.fromEntries(q.m.crops.map(id=>[id,q.sites[id].map(site=>site.ready)])),
+      holder:q.holder,cashierBag:q.cashier?.bag,stock:q.stock,ready:q.ready,inputs:q.inputs,output:q.output,baking:q.baking,
       cash:q.cash,serial:q.serial-q.line.length,bags:q.workers.map(w=>w.bag)}))}
   }
   function hire(s,q){
+    if(!q.cashier&&level(s,q.m,'cashier'))q.cashier=actor(q.m.x+626,q.m.y+396)
     while(q.workers.length<level(s,q.m,'helper'))q.workers.push(actor(q.m.x+560,q.m.y+408))
   }
   function pads(s,q){
@@ -99,7 +124,11 @@ const Market = (() => {
         s.reveal={index:s.count++,t:0}
       }else{
         s.levels[u.key]++
-        if(u.key===q.m.id+'-garden')for(const id of q.m.crops)q.ready[id]+=3
+        if(u.key===q.m.id+'-garden')for(const b of q.m.beds){
+          const flags=q.sites[b.id].map(site=>site.ready)
+          q.sites[b.id]=sitesFor(b,columns(s,q.m),Infinity,flags)
+          q.ready[b.id]+=3
+        }
         hire(s,q)
         s.events.push({id:'upgrade',x:u.x,y:u.y-32,label:u.name,t:0})
       }
@@ -141,13 +170,28 @@ const Market = (() => {
     store[id]++;fly(s,id,a,to);a.timer=.12
     return true
   }
-  function interact(s,q,a,dt){
+  function take(s,a,from,store,id){
+    store[id]--;a.bag.push(id);fly(s,id,from,a);a.timer=.16
+  }
+  function harvest(s,q,a,site){
+    if(!site?.ready||dist(a,site)>pickupRadius)return false
+    site.ready=false
+    take(s,a,site,q.ready,site.id)
+    return true
+  }
+  function interact(s,q,dt){
+    const a=s.player
     a.timer-=dt
     if(a.timer>0)return
-    const {m}=q,cap=a===s.player?capacity(s):4
+    const {m}=q,cap=capacity(s)
+    if(!a.walking&&dist(a,m.holder)<43&&Object.values(q.holder).some(Boolean)){
+      const id=Object.keys(q.holder).find(id=>q.holder[id]&&carried(a,id)<cap)
+      if(id)take(s,a,m.holder,q.holder,id)
+      return
+    }
     const dx=Math.abs(a.x-m.stand.x),dy=a.y-m.stand.y
     if(dx<177&&dy>=-205&&dy<75&&unload(s,a,m.stand,q.stock))return
-    if(m.baker&&dist(a,m.baker)<136){
+    if(m.baker&&dist(a,m.baker)<=pickupRadius){
       if(unload(s,a,m.baker,q.inputs))return
       if(q.output&&carried(a,m.recipe)<cap){
         q.output--;a.bag.push(m.recipe);fly(s,m.recipe,m.baker,a);a.timer=.16
@@ -155,12 +199,8 @@ const Market = (() => {
       return
     }
     for(const b of m.beds){
-      if(a.target&&a.target!==b)continue
-      if(Math.abs(a.x-b.x)>columns(s,m)*30+30||Math.abs(a.y-b.y)>b.h/2+19)continue
       if(!q.ready[b.id]||carried(a,b.id)>=cap)continue
-      a.bag.push(b.id);q.ready[b.id]--
-      fly(s,b.id,b,a);a.timer=.16
-      break
+      if(harvest(s,q,a,nearest(q,b,a)))break
     }
   }
   function produce(s,q,dt){
@@ -168,7 +208,10 @@ const Market = (() => {
     for(const id of m.crops){
       if(q.ready[id]>=columns(s,m)*3)continue
       q.growth[id]+=dt*(1+.45*s.levels[id]+.4*level(s,m,'garden'))
-      if(q.growth[id]>=items[id].seconds){q.ready[id]++;q.growth[id]=0}
+      if(q.growth[id]>=items[id].seconds){
+        q.sites[id].find(site=>!site.ready).ready=true
+        q.ready[id]++;q.growth[id]=0
+      }
     }
     if(!m.recipe)return
     const recipe=recipes[m.recipe],inputs=Object.entries(recipe.inputs)
@@ -181,25 +224,89 @@ const Market = (() => {
       if(!q.baking)q.output++
     }
   }
-  function work(s,q,w,i,dt){
-    const {m}=q
-    const carrying=w.bag[0]
-    if(carrying&&(!w.target||w.target===m.baker||w.bag.length>=4||!q.ready[carrying])){
-      w.target=m.products.includes(carrying)?m.stand:m.baker
-    }else if(!carrying&&(!w.target||!q.ready[w.target.id])){
-      const need=q.line[0]?.id
-      const supply=m.recipe?q.inputs:q.stock
-      w.target=m.recipe&&q.output?m.baker:
-        m.beds.find(b=>b.id===need&&q.ready[b.id]&&supply[b.id]<3)||
-        m.beds.filter(b=>q.ready[b.id]).sort((a,b)=>supply[a.id]-supply[b.id])[0]||m.beds[i%m.beds.length]
+  // Both jobs use the aisle at the bottom-left corner of the stall.
+  function arrive(w,m,dest,dt){
+    const corner={x:m.x+565,y:m.y+400}
+    const inbound=w.x>m.x+580&&dest.y<m.y+381
+    const bakeryTurn=m.baker&&((dest.x>m.x+835&&w.y<m.y+567)||(w.x>m.x+835&&dest.y<m.y+567))
+    const outbound=w.y<m.y+381&&dest.x>m.x+580
+    let waypoint=dest
+    if(inbound)waypoint=corner
+    if(bakeryTurn)waypoint={x:m.x+810,y:m.y+578}
+    if(outbound)waypoint=corner
+    approach(w,waypoint,dt*154)
+    w.timer-=dt
+    return dist(w,dest)<2&&w.timer<=0
+  }
+  function pick(s,q,w,i,dt){
+    const {m,holder}=q
+    if(w.bag.length&&(!w.target||w.bag.length>=4||!q.ready[w.target.id])){
+      w.target=m.holder
     }
-    const dest=w.target===m.stand?{x:m.x+590,y:m.y+400+i*9}:
-      w.target===m.baker?{x:m.x+821,y:m.y+530}:{x:w.target.x+90,y:w.target.y+i*24}
-    // Keep couriers below the stall while crossing between the bakery and grocery.
-    const crossesCorner=(w.x>m.x+580&&dest.y<m.y+381)||(w.y<m.y+381&&dest.x>m.x+580)
-    if(crossesCorner)approach(w,{x:m.x+565,y:m.y+400},dt*154)
-    else approach(w,dest,dt*154)
-    interact(s,q,w,dt)
+    if(w.target===m.holder){
+      if(arrive(w,m,{x:m.holder.x-30,y:m.holder.y+46+i*28},dt)){
+        unload(s,w,m.holder,holder)
+        if(!w.bag.length)w.target=null
+      }
+      return
+    }
+    if(!w.target){
+      const supply=m.recipe?q.inputs:q.stock
+      const available=m.beds.filter(b=>q.ready[b.id])
+      const total=b=>holder[b.id]+supply[b.id]
+      const order=q.line[0]
+      w.target=m.recipe&&q.output?m.baker:
+        available.find(b=>b.id===order?.id&&total(b)<order.qty)||
+        available.sort((a,b)=>total(a)-total(b))[0]
+      if(!w.target){w.walking=false;return}
+    }
+    if(w.target===m.baker){
+      if(!arrive(w,m,{x:m.x+930,y:m.y+578},dt))return
+      if(q.output){
+        q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.baker,w);w.timer=.16
+      }
+      w.target=null
+      return
+    }
+    const b=w.target
+    if(!q.ready[b.id]){w.target=null;return}
+    const site=nearest(q,b,w)
+    if(dist(w,site)>pickupRadius){
+      arrive(w,m,site,dt)
+    }else{
+      w.walking=false
+      w.timer-=dt
+    }
+    if(w.timer<=0)harvest(s,q,w,site)
+  }
+  function restock(s,q,dt){
+    const {m,cashier:w,holder}=q
+    if(!w)return
+    const id=w.bag[0]
+    if(id){
+      // Carry a matching ingredient pair on a single bakery trip.
+      const sell=m.products.includes(id)
+      if(!sell&&w.bag.length===1&&dist(w,m.holder)<=pickupRadius){
+        const other=m.crops.find(key=>key!==id&&holder[key])
+        if(other){
+          w.timer-=dt
+          if(w.timer<=0)take(s,w,m.holder,holder,other)
+          return
+        }
+      }
+      const dest=sell?{x:m.x+626,y:m.y+396}:{x:m.x+930,y:m.y+578}
+      if(arrive(w,m,dest,dt))unload(s,w,sell?m.stand:m.baker,sell?q.stock:q.inputs)
+      return
+    }
+    const order=q.line[0]?.id
+    const waiting=Object.keys(holder).filter(key=>holder[key])
+    const supply=m.recipe?q.inputs:q.stock
+    const next=holder[order]?order:waiting.sort((a,b)=>supply[a]-supply[b])[0]
+    if(!next){
+      arrive(w,m,{x:m.x+626,y:m.y+396},dt)
+      return
+    }
+    if(arrive(w,m,{x:m.holder.x+24,y:m.holder.y+39},dt))take(s,w,m.holder,holder,next)
   }
   function trade(s,q,dt){
     const {m}=q,opening=s.reveal?.index===m.index
@@ -216,13 +323,13 @@ const Market = (() => {
       q.leaving.push(q.line.shift());spawn(q);q.cool=1.4
     }
     const near=dist(s.player,m.till)<68
-    if(!q.cash||(!near&&!level(s,m,'cashier'))){q.coinTimer=0;return}
+    if(!q.cash||!near){q.coinTimer=0;return}
     q.coinTimer-=dt
-    while(q.cash&&q.coinTimer<=0){
+    if(q.coinTimer<=0){
       const height=Math.min(q.cash,34)*5
       q.cash--;s.money++;s.earned++
-      fly(s,'cash',{x:m.till.x,y:m.till.y+30-height},near?s.player:m.stand)
-      q.coinTimer+=1/Math.min(60,12+q.cash*.35)
+      fly(s,'cash',{x:m.till.x,y:m.till.y+30-height},s.player)
+      q.coinTimer=1/Math.min(60,12+q.cash*.35)
     }
   }
   function update(s,dt,dx=0,dy=0){
@@ -235,15 +342,16 @@ const Market = (() => {
     }else{
       move(s.player,dx,dy,dt*225,s)
       const here=current(s)
-      interact(s,here,s.player,dt)
+      interact(s,here,dt)
       fund(s,here,dt)
     }
     for(const q of s.markets.slice(0,s.count)){
       produce(s,q,dt)
-      q.workers.forEach((w,i)=>work(s,q,w,i,dt))
+      q.workers.forEach((w,i)=>pick(s,q,w,i,dt))
+      restock(s,q,dt)
       trade(s,q,dt)
     }
   }
-  return {create,snapshot,wallet,current,capacity,carried,columns,price,pads,update,dist,level}
+  return {create,snapshot,pickupRadius,wallet,current,capacity,carried,columns,price,pads,update,dist,level}
 })()
 if(typeof module!=='undefined') module.exports=Market
