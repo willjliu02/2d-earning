@@ -91,7 +91,11 @@ test('reset pauses play, respects cancellation and replaces the saved farm on co
 test('all terrain and previews exist before travel and unlocks allocate no new canvases',()=>{
   const {read,tick,surfaces}=browser(390,844)
   const maps=read('lands.length')
-  assert.equal(surfaces.filter(c=>c.width>=1100).length,maps*2-1)
+  const {width,height}=read('Grove.bounds')
+  const landscapes=surfaces.filter(c=>c.width>=width&&c.height>=height)
+  assert.equal(landscapes.length,1)
+  assert.ok(landscapes[0].width*landscapes[0].height<=12.01e6)
+  assert.equal(surfaces.filter(c=>c.width===1100).length,maps-1)
   const initial=surfaces.length
   read("s.money=100;Object.assign(s.player,{x:1006,y:388})")
   tick()

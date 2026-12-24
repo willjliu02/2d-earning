@@ -44,17 +44,31 @@ const Grove = (() => {
       const dx=other.col-m.col,dy=other.row-m.row
       paths.push({dx,dy,...point(550+dx*550,dy?360+dy*360:388)})
     }
-    for(let j=0;j<=13;j++)for(let i=0;i<20;i++){
-      const n=noise(i/3,j/3,m.seed),r=random(m.seed+i*43+j*107)
-      const px=i*56+25*r,py=j*53+20*r
-      if(py>45+n*68&&py<717-n*21&&px>80*n&&px<1100-83*n)continue
-      if(paths.some(p=>p.dy?Math.abs(px-550)<106:Math.abs(py-388)<96))continue
-      scenery.push({...point(px,py),kind:r<.27?'bush':'tree',size:.73+.5*r,radius:r<.27?26:32})
+    // The upper and left edges own the shared woodland. Keep both ends of every crossing clear.
+    for(let j=0;j<12;j++)for(let i=0;i<18;i++){
+      const n=noise((x+i*61)/180,(y+j*60)/180,42),r=random(m.seed+i*43+j*107)
+      const px=i*61+26*r,py=j*60+19*r
+      if(j===0&&i!==0)continue
+      if(py>68+n*28&&px>28+n*28&&px<1060+n*27)continue
+      if(paths.some(p=>p.dy?py<130&&p.dy<0&&Math.abs(px-550)<116:
+        (px-550)*p.dx>0&&py>294&&py<514))continue
+      scenery.push({...point(px,py),kind:r<.24?'bush':'tree',size:.82+.34*r,radius:r<.24?26:32})
     }
+    // Main routes meet at identical world coordinates. The narrow field lane fits the bed gap.
+    const west=paths.some(p=>p.dx===-1),east=paths.some(p=>p.dx===1)
+    const north=paths.some(p=>p.dy===-1),south=paths.some(p=>p.dy===1)
+    const lane=m.crops.length===1?[160,472,425,472]:[165,351,445,351]
+    const roads=[
+      {width:64,points:[550,388,east?width:927,388]},
+      {width:76,points:[550,north?0:193,550,south?height:570]},
+      {width:60,points:[696,388,696,552,706,583,735,604,990,615]},
+      {width:46,points:[...lane,550,388]}
+    ]
+    if(west)roads.push({width:64,points:[0,388,65,388,127,lane[1],lane[0],lane[1]]})
     const beds=m.crops.map((id,k)=>({id,...point(316,m.crops.length===1?347:240+k*216),h:144}))
     const path=maps[index+1]&&paths.at(-1)
     const gate=path&&{...point(550+path.dx*456,path.dy?360+path.dy*237:388),dx:path.dx,dy:path.dy}
-    return {...m,index,x,y,scenery,beds,paths,gate,products:m.recipe?[m.recipe]:m.crops,
+    return {...m,index,x,y,scenery,roads,beds,paths,gate,products:m.recipe?[m.recipe]:m.crops,
       holder:point(939,270),stand:point(736,342),till:point(870,392),baker:m.recipe?point(930,537):null,
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(990,615),exit:point(1010,438)}
   }

@@ -283,3 +283,15 @@ test('locked plots have real beds but reject movement, purchases and production'
   assert.equal(next.line.length,3)
   assert.ok(G.walkable(next.m.till.x,next.m.till.y,s.count))
 })
+test('each crossing joins matching road ends with a clear walkable centerline',()=>{
+  for(const m of G.lands)for(const p of m.paths){
+    const neighbor=G.locate(m.x+550+p.dx*G.width,m.y+360+p.dy*G.height,G.lands.length)
+    const widthAtEnd=land=>land.roads.find(({points:a})=>
+      [0,a.length-2].some(i=>land.x+a[i]===p.x&&land.y+a[i+1]===p.y))?.width
+    assert.ok(widthAtEnd(m),m.name+' has a road to '+neighbor.name)
+    assert.equal(widthAtEnd(m),widthAtEnd(neighbor))
+    for(let d=-70;d<=70;d+=5){
+      assert.ok(G.walkable(p.x+p.dx*d,p.y+p.dy*d,G.lands.length))
+    }
+  }
+})

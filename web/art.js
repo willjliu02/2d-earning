@@ -230,60 +230,125 @@ function artwork(canvas){
     line([x+5,y+4,x+w-5,y+4],light,3)
     for(const i of [x+7,x+w-7])oval(i,y+h/2,2,2,ink)
   }
-  function ground(m){
-    box(0,0,1100,720,0,['#90cf54','#a4d85f','#85cc70','#99cf48'][m.index%4])
-    const rand=i=>random(i+m.seed)
-    for(let i=0;i<1000;i++){
-      const x=rand(i)*1100,y=rand(i+2500)*800-30
-      oval(x,y,rand(i+100)*32+3,rand(i+111)*14+1,noise(x/90,y/90,m.seed)>.5?'#dcf97332':'#58ad4329')
+  const {left,top,width:span,height:depth}=Grove.bounds
+  const border=148,worldWidth=span+2*border,worldHeight=depth+2*border
+  let terrain,forest
+  const previews=new Map(),shadows=new Map()
+  function fence(x,end,y){
+    const n=Math.ceil((end-x)/86),w=(end-x)/n
+    for(let i=0;i<=n;i++){
+      if(i<n)for(const dy of [-22,-37])planks(x+i*w,y+dy,w+1,13)
+      planks(x+i*w-8,y-50,17,52)
+    }
+  }
+  function ground(){
+    // Paint the whole valley in world space, including trees whose crowns straddle plot edges.
+    c.translate(border-left,border-top)
+    const rand=i=>random(i+42)
+    const trees=[]
+    for(const m of Grove.lands){
+      box(m.x-1,m.y-1,Grove.width+2,Grove.height+2,0,'#94d359')
+      trees.push(...m.scenery)
+    }
+    for(let i=0;i<span*depth/760;i++){
+      const x=left+rand(i)*span,y=top+rand(i+2500)*depth
+      if(!Grove.locate(x,y,Grove.lands.length))continue
+      oval(x,y,rand(i+100)*32+3,rand(i+111)*14+1,noise(x/155,y/155,42)>.5?'#dcf97332':'#58ad4329')
       if(i%3===0)line([x-4,y-5,x,y,x+4,y-7],'#559e417d',2)
       if(i%12===0){
         for(let j=0;j<5;j++)oval(x+4*Math.cos(j*1.257),y+4*Math.sin(j*1.257),3,3,i%24?cream:'#ffdc47')
         oval(x,y,3,3,'#f69e23')
       }
     }
-    const paths=[[165,388,965,388],[550,166,550,578],[696,388,696,553,723,606,991,606],[311,247,311,484],
-      ...m.paths.map(p=>[550,388,p.x-m.x,p.y-m.y])]
-    for(const [color,w] of [['#8fc454',105],['#e7b669',95],['#ffda8d',88]]){
-      for(const p of paths)line(p,color,w)
+    // Stroke every road's edging before the sand so intersections have no end caps.
+    for(const [color,extra] of [['#80bd4e',13],['#e7b669',6],['#ffda8d',0]]){
+      for(const m of Grove.lands)at(m.x,m.y,()=>{
+        for(const road of m.roads)line(road.points,color,road.width+extra)
+      })
     }
-    for(let i=0;i<240;i++){
-      let x=rand(i)*1100,y=rand(i+430)*72+344
-      if(i%2){x=rand(i)*72+506;y=rand(i+450)*409+160}
-      oval(x,y,rand(i+901)*7+2,3,i%3?'#ecb76d90':'#ffeca0')
+    for(const m of Grove.lands)at(m.x,m.y,()=>{
+      let seed=m.seed
+      for(const {points:p,width} of m.roads)for(let i=2;i<p.length;i+=2){
+        const dx=p[i]-p[i-2],dy=p[i+1]-p[i-1],len=Math.hypot(dx,dy)
+        for(let j=0;j<len/10;j++){
+          const f=rand(seed++),d=(rand(seed++)-.5)*(width-18)/len
+          oval(p[i-2]+dx*f-d*dy,p[i-1]+dy*f+d*dx,rand(seed++)*5+2,2.6,j%3?'#ecb76d90':'#ffeca0')
+        }
+      }
+      // One rail per boundary, with an opening only where the path crosses.
+      if(!Grove.locate(m.x+550,m.y-1,Grove.lands.length)){
+        fence(102,412,131);fence(688,997,131)
+      }
+      const through=m.paths.some(p=>p.dy===1)
+      fence(95,through?475:1005,693)
+      if(through)fence(625,1005,693)
+    })
+    // Overlap the surrounding canopy with an irregular fringe instead of a rectangular crop.
+    for(let y=top-30;y<top+depth+136;y+=52)for(let x=left-86;x<left+span+112;x+=55){
+      const r=rand(x+y*23),px=x+r*20,py=y+rand(x-y*97)*23
+      if(!Grove.locate(px,py,Grove.lands.length)){
+        const below=Grove.locate(px,py-80,Grove.lands.length)
+        trees.push({x:px,y:py+(below?60:0),size:.85+.41*r})
+      }
     }
-    for(const y of [135,663])for(let x=118;x<970;x+=86){
-      if(x>=460&&x<638&&m.paths.some(p=>p.dy===(y===135?-1:1)))continue
-      planks(x,y-22,87,13);planks(x,y-37,87,13);planks(x-7,y-50,17,52)
-    }
-    for(const t of m.scenery)at(t.x-m.x,t.y-m.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
+    trees.sort((a,b)=>a.y-b.y)
+    for(const t of trees)at(t.x,t.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
   }
-  const terrain=new Map(),previews=new Map()
-  function layer(scale,render){
+  function woodland(){
+    // Wrap crowns across all four edges of the repeating outer forest.
+    for(let j=-1;j<=8;j++)for(let i=-1;i<=11;i++){
+      const k=(i+10)%10+((j+6)%6)*10,r=random(k+87)
+      const t={size:.84+r*.45}
+      at(i*61+random(k+567)*27,j*52+random(k+45)*22,()=>tree(t),t.size)
+    }
+  }
+  function layer(scale,render,w=Grove.width,h=Grove.height){
     const surface=document.createElement('canvas'),prev=c
-    surface.width=Math.round(Grove.width*scale)
-    surface.height=Math.round(Grove.height*scale)
+    surface.width=Math.round(w*scale)
+    surface.height=Math.round(h*scale)
     c=surface.getContext('2d')
     try{
-      c.scale(surface.width/Grove.width,surface.height/Grove.height)
+      c.scale(surface.width/w,surface.height/h)
       c.lineCap=c.lineJoin='round'
       render()
     }finally{c=prev}
     return surface
   }
+  // A single low-resolution shadow covers the union of the remaining locked farms.
+  // Distance to that union keeps adjoining locked plots equally shaded at their seam.
+  function shadowMap(count){
+    const locked=Grove.lands.slice(count),w=Math.ceil(worldWidth/16),h=Math.ceil(worldHeight/16)
+    return layer(1,()=>{
+      c.fillStyle='#13312c'
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const x=left-border+(i+.5)*worldWidth/w,y=top-border+(j+.5)*worldHeight/h
+        let distance=Infinity
+        for(const m of locked){
+          const dx=Math.max(m.x-x,0,x-m.x-Grove.width)
+          const dy=Math.max(m.y-y,0,y-m.y-Grove.height)
+          distance=Math.min(distance,Math.hypot(dx,dy))
+        }
+        if(distance>=136)continue
+        const f=Math.min(1,(136-distance)/136)
+        c.globalAlpha=.39*f*f*(3-2*f)
+        c.fillRect(i,j,1,1)
+      }
+    },w,h)
+  }
   function prepare(s,dpr){
     // Keep a lid on backing pixels as more plots are added. Previews also serve resets.
-    const pixels=Grove.width*Grove.height*s.markets.length
-    const scale=Math.min(dpr,Math.sqrt(12e6/pixels))
+    const pixels=worldWidth*worldHeight
+    const scale=Math.min(dpr,Math.sqrt(12e6/pixels),4096/worldWidth,4096/worldHeight)
+    terrain=layer(scale,ground,worldWidth,worldHeight)
+    forest=layer(1,woodland,610,312)
     const previewScale=Math.min(1,scale)
     // A restored game can have upgraded farms. Locked previews must also suit a fresh reset.
     const initial=s.count>1?Market.create():s
     for(const q of initial.markets){
       const {m}=q
-      terrain.set(m.id,layer(scale,()=>ground(m)))
       if(!m.index)continue
+      shadows.set(m.index,shadowMap(m.index))
       previews.set(m.id,layer(previewScale,()=>{
-        c.drawImage(terrain.get(m.id),0,0,Grove.width,Grove.height)
         c.translate(-m.x,-m.y)
         drawPlot(initial,q,null,null,true)
       }))
@@ -491,17 +556,35 @@ function artwork(canvas){
     for(const a of staff)if(!rear(a))drawWorker(a)
   }
   const fadeStart=1.65
-  function shadePlot(m,t,cam){
+  function shadeWorld(s){
+    const fade=s.reveal?Math.min(1,Math.max(0,(s.reveal.t-fadeStart)/.6)):1
+    function cover(count,opacity){
+      if(!shadows.has(count)||opacity<=0)return
+      c.globalAlpha=opacity
+      c.drawImage(shadows.get(count),left-border,top-border,worldWidth,worldHeight)
+    }
+    cover(s.count-1,1-fade)
+    cover(s.count,fade)
+    c.globalAlpha=1
+  }
+  function lockLabel(m,t,cam){
     if(t>=2.25)return
     const fade=1-Math.max(0,(t-fadeStart)/.6)
-    box(m.x,m.y,Grove.width,Grove.height,0,'rgba(21,44,32,'+(.53*fade)+')')
-    const size=cam.overview?Math.min(2.3,Math.max(1,13/(54*cam.z))):1
-    at(m.x+Grove.width/2,m.y+Grove.height/2,()=>{
-      text(t<1.22?'🔒':'🔓',0,-54,100)
-      text(m.name,0,41,54,cream,ink)
-    },fade*size)
+    if(!cam.overview)at(m.x+550,m.y+360,()=>{
+      text(t<1.22?'🔒':'🔓',0,-46,82)
+      text(m.name,0,34,44,cream,ink)
+    },fade)
   }
-  const cache=new Map()
+  function mapSign(m,locked,z){
+    const size=Math.min(62,Math.max(34,13/z))
+    at(m.x+550,m.y+97,()=>{
+      const half=m.name.length*11+(locked?44:21)
+      box(-half,-29,half*2,62,22,'#5d3d2d',ink,4)
+      box(-half+3,-29,half*2-6,55,19,locked?'#425849':'#32734b','#ffe5a0',3)
+      if(locked)text('🔒',29-half,-1,31)
+      text(m.name,locked?17:0,-1,34,cream)
+    },size/34)
+  }
   function draw(s,cam){
     tops.clear()
     const {z,x,y,w,h,dpr}=cam
@@ -512,23 +595,13 @@ function artwork(canvas){
     const p=s.player
     const visible=s.markets.filter(({m})=>Math.abs(m.x+Grove.width/2-x)<(Grove.width+w/z)/2&&
       Math.abs(m.y+Grove.height/2-y)<(Grove.height+h/z)/2)
-    // A repeating forest covers unused cells, including corners of the two-dimensional grid.
-    if(!cache.has('forest')){
-      const layer=document.createElement('canvas'),prev=c
-      layer.width=390;layer.height=360;c=layer.getContext('2d')
-      for(let j=0;j<9;j++)for(let i=-1;i<7;i++){
-        const r=random(i+j*57)
-        at(i*65,j*60+r*20,()=>tree({size:r+.5}),.9+.3*r)
-      }
-      c=prev;cache.set('forest',layer)
-    }
-    for(let i=Math.floor((x-w/(2*z))/390);i*390<x+w/(2*z);i++)
-      for(let j=Math.floor((y-h/(2*z))/360);j*360<y+h/(2*z);j++)
-        c.drawImage(cache.get('forest'),i*390,j*360)
+    for(let i=Math.floor((x-w/(2*z))/610);i*610<x+w/(2*z);i++)
+      for(let j=Math.floor((y-h/(2*z))/312);j*312<y+h/(2*z);j++)
+        c.drawImage(forest,i*610,j*312,610,312)
+    c.drawImage(terrain,left-border,top-border,worldWidth,worldHeight)
     const preview=m=>m.index>=s.count||(m.index===s.reveal?.index&&s.reveal.t<fadeStart)
     for(const {m} of visible){
-      const tiles=preview(m)?previews:terrain
-      c.drawImage(tiles.get(m.id),m.x,m.y,Grove.width,Grove.height)
+      if(preview(m))c.drawImage(previews.get(m.id),m.x,m.y,Grove.width,Grove.height)
     }
     const behind=visible.find(({m})=>Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
@@ -545,19 +618,18 @@ function artwork(canvas){
     }
     for(const q of visible){
       const {m}=q
-      const locked=m.index>=s.count
       if(!preview(m))drawPlot(s,q,behind,farmer,false)
-      if(locked||s.reveal?.index===m.index)shadePlot(m,locked?0:s.reveal.t,cam)
+    }
+    shadeWorld(s)
+    for(const {m} of visible){
+      const locked=m.index>=s.count
+      if(locked||s.reveal?.index===m.index)lockLabel(m,locked?0:s.reveal.t,cam)
       if(m.gate&&m.index>=s.count-1)gate(m,0)
       if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
     }
     if(!behind)farmer()
     if(cam.overview){
-      for(const {m} of visible){
-        if(m.index>=s.count)continue
-        const size=Math.min(106,Math.max(32,14/z))
-        text(m.name,m.x+Grove.width/2,m.y+75,size,cream,ink)
-      }
+      for(const {m} of visible)mapSign(m,m.index>=s.count,z)
       oval(p.x,p.y,6/z,6/z,'#318cd9',cream,2/z)
     }
     if(s.funding&&!s.funding.done){

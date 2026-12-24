@@ -64,15 +64,25 @@ async function check(width,height){
   const overview=canvas.getContext('2d')
   const scale=Math.min((width-24)/2200,(height-184)/1440)
   // Compare matching grass samples on the starting plot and its locked neighbors.
+  const sample=(u,v)=>{
+    const x=(width/2+(u-1100)*scale)*canvas.width/width
+    const y=(height/2+(v-720)*scale)*canvas.height/height
+    return overview.getImageData(x,y,1,1).data
+  }
   const brightness=(col,row)=>{
-    const x=(width/2+(col*1100+450-1100)*scale)*canvas.width/width
-    const y=(height/2+(row*720+185-720)*scale)*canvas.height/height
-    const [r,g,b]=overview.getImageData(x,y,1,1).data
+    const [r,g,b]=sample(col*1100+450,row*720+185)
     return r+g+b
   }
   for(const [x,y] of [[0,1],[1,0],[1,1]]){
     const shade=brightness(x,y)
     assert(shade>60&&shade<brightness(0,0),'shaded area '+x+','+y)
+  }
+  // Sand stays warmer than grass through each join, even beneath the lock shadow.
+  for(const [x,y,dx,dy] of [[1100,388,1,0],[1650,720,0,1],[1100,1108,1,0]]){
+    for(const offset of [-8,0,8]){
+      const [r,g,b]=sample(x+offset*dx,y+offset*dy)
+      assert(r>g&&g>b,'road continuity at '+x+','+y)
+    }
   }
   el('map').click()
   assert(el('map').getAttribute('aria-pressed')==='false','overview closed')

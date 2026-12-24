@@ -27,7 +27,7 @@ Progress uses localStorage on the current device and origin. Existing wallet, in
 
 - Edit `web/world.js` for the item catalog, recipes, currency label, avatar palettes and upgrade tile locations. Map order controls unlock order and saved progress. Append maps on unoccupied grid cells sharing an edge with the previous map. Reserve the gate tile and corridor when placing upgrades.
 - Each map supports one or two sources. Supply a source type and sprite for new items. The market sells local crops by default. Set a map's recipe to the output item ID to route its crops through a processor. Define input quantities and duration in `recipes`. The current bakery layout fits two inputs and one output.
-- Map generation uses seeded value noise around the edges. Keep `generate`, `walkable` and the terrain renderer aligned when changing a layout.
+- The renderer draws grass, roads, fences and trees onto one shared landscape. Each crossing must join road endpoints of the same width on both sides. Locked areas share a soft shadow that follows the outer edge of the locked land. Keep `generate`, `walkable` and the terrain renderer aligned when changing a layout.
 - `web/game.js` handles payment, inventory, production, workers, customers and saves. Add upgrade definitions to the catalog and apply their effects using the saved level. `web/art.js` draws sources, stalls, characters and transfers. `web/app.js` handles steering, camera transitions, saves and dialogs.
 
 ## Swift app
