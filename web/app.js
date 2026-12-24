@@ -115,18 +115,21 @@ $('profile').onclick=()=>{
   const live=artwork(preview)
   live.portrait(s.look)
   const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt'}
+  let refreshCut
   for(const [k,name] of Object.entries(options)){
-    const choices=style[k],el=row('',name,'')
+    const el=row('',name,'')
     el.classList.add('choice')
     const label=el.querySelector('small')
     label.setAttribute('aria-live','polite')
     function select(delta){
+      const choices=k==='cut'?style.cut[s.look.avatar]:style[k]
       const i=(s.look[k]+delta+choices.length)%choices.length
       s.look[k]=i
       const color=choices[i].startsWith('#')
       el.firstChild.hidden=!color
       if(color)el.firstChild.style.background=choices[i]
       label.textContent=(color?'':choices[i]+' · ')+(i+1)+' / '+choices.length
+      if(delta&&k==='avatar')refreshCut()
       if(delta){portrait.portrait(s.look);live.portrait(s.look)}
     }
     for(const [delta,caption] of [[-1,'‹ Back'],[1,'Next ›']]){
@@ -137,6 +140,7 @@ $('profile').onclick=()=>{
       button.onclick=()=>select(delta)
       el.append(button)
     }
+    if(k==='cut')refreshCut=()=>select(0)
     select(0)
   }
 }

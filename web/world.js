@@ -24,7 +24,10 @@ const Grove = (() => {
     {id:'cashier',name:'Cashier',cost:120,max:1,x:550,y:195,local:true}
   ]
   const style={currency:'Coins',symbol:'🪙',avatar:['Guy','Girl'],shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
-    cut:['Classic','Side sweep','Curls','Bob','Braids','Ponytail','Spikes'],
+    cut:[
+      ['Classic','Side sweep','Curls','Center part','Locs','Mullet','Spikes'],
+      ['Pigtails','Long waves','Ringlets','Bob','Braids','Ponytail','Space buns']
+    ],
     skin:['#ffca93','#be7751','#824630','#ffddb8'],hats:['Straw','Cap','None'],hair:['#663623','#e3993a','#34212c','#bd4d25']}
   const width=1100,height=720
   const random=n=>{let v=Math.sin(n*12.9898)*43758.5453;return v-Math.floor(v)}

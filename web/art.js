@@ -94,7 +94,7 @@ function artwork(canvas){
       if(player)box(i*9-2,-35,5,19,2,'#ffe699')
     }
     if(player)box(-12,-25,24,12,3,'#244e78',ink)
-    const cut=style.cut[look.cut??0]
+    const cut=style.cut[look.avatar??0][look.cut??0]
     if(cut==='Bob'){
       box(-28,-70,56,44,16,locks,ink,2.5)
       for(const side of [-1,1])oval(23*side,-40,7,15,locks,ink,2,-side*.2)
@@ -112,7 +112,34 @@ function artwork(canvas){
         for(let i=0;i<5;i++)oval(side*(26+i%2*3),-52+i*7,7-i*.45,7,locks,ink,1.5,side*.5)
         box(side*26-6,-22,12,6,3,shirt,ink,1.5)
       }
-    }else if(cut==='Classic'&&look.avatar===1){
+    }else if(cut==='Locs'){
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const x=side*(19+i*5)
+        box(x-4,-64+i*3,8,34-i*5,4,locks,ink,1.6)
+        if(i===1)box(x-4,-43,8,4,1,light,ink,1)
+      }
+    }else if(cut==='Mullet'){
+      for(let i=0;i<4;i++)oval(-25+i*6,-40,7,20-i*2,locks,ink,1.8,.42)
+      oval(-22,-44,10,14,locks)
+    }else if(cut==='Long waves'){
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++)oval(side*(21+i*2),-50+i*12,10,14,locks,ink,1.8,side*(i%2?.5:-.45))
+        line([side*24,-51,side*27,-44,side*23,-35,side*28,-28],locks,8)
+        line([side*26,-42,side*24,-36,side*27,-31],'#ffffff44',2)
+      }
+    }else if(cut==='Ringlets'){
+      for(const side of [-1,1])for(let i=0;i<6;i++){
+        const x=side*(25+i%2*5),y=-62+i*8
+        oval(x,y,10-i*.6,9,locks,ink,1.7)
+        oval(x-2,y-3,3,1.6,'#ffffff44')
+      }
+    }else if(cut==='Space buns'){
+      for(const side of [-1,1]){
+        oval(side*29,-62,13,14,locks,ink,2.2)
+        oval(side*30,-62,8,9,null,'#ffffff44',2)
+        oval(side*21,-55,4,6,shirt,ink,1.5)
+      }
+    }else if(cut==='Pigtails'){
       for(const side of [-1,1]){
         oval(side*22,-42,9,21,locks,ink,2,side*-.22)
         oval(side*23,-33,7,3,shirt,ink,1)
@@ -128,7 +155,16 @@ function artwork(canvas){
       oval(i*13+3,-42,4,2,'#e8735877')
     }
     line([1,-40,4,-38,7,-40],ink,1.8)
-    if(cut==='Side sweep'||cut==='Ponytail'){
+    if(cut==='Center part'||cut==='Long waves'){
+      for(const side of [-1,1]){
+        oval(side*13,-63,15,8,locks,ink,1.5,side*.61)
+        line([side*5,-68,side*15,-64,side*20,-59],'#ffffff44',2)
+      }
+    }else if(cut==='Locs'){
+      for(let i=-2;i<=2;i++)box(i*8-4,-73,8,17-Math.abs(i)*2,4,locks,ink,1.3)
+    }else if(cut==='Mullet'){
+      for(let i=-2;i<=2;i++)oval(i*8,-67+i,8,12,locks,null,0,.65)
+    }else if(cut==='Side sweep'||cut==='Ponytail'){
       oval(-6,-64,20,8,locks,null,0,-.45)
       oval(16,-65,11,6,locks,null,0,.69)
       line([-18,-59,-10,-62,-4,-66],'#ffffff44',2)
@@ -425,10 +461,8 @@ function artwork(canvas){
       const rear=a=>a.y<=m.stand.y+16
       for(const a of staff)if(rear(a))drawWorker(a)
       if(behind===q)farmer()
-      at(m.stand.x,m.stand.y,()=>{
-        if(behind===q&&p.y>m.stand.y-165&&Math.abs(p.x-m.stand.x)<135)c.globalAlpha=.62
-        stand(q)
-      })
+      // Draw opaque stall pieces over the farmer, leaving the open gaps visible.
+      at(m.stand.x,m.stand.y,()=>stand(q))
       at(m.holder.x,m.holder.y,()=>{
         // A dedicated timber loading platform stays visible before the first hire.
         box(-57,-56,114,92,11,'#966435',ink,3)

@@ -235,3 +235,14 @@ test('haircut selection persists separately from color and supports old saves',(
   assert.equal(again.look.hair,2)
   assert.equal(M.create({look:{hair:2}}).look.cut,0)
 })
+test('each farmer has seven distinct, saveable hairstyles',()=>{
+  assert.equal(new Set(G.style.cut.flat()).size,14)
+  for(const [avatar,cuts] of G.style.cut.entries()){
+    assert.equal(cuts.length,7)
+    for(const cut of cuts.keys()){
+      const s=M.create({look:{avatar,cut,hair:2}})
+      assert.equal(s.look.cut,cut)
+      assert.deepEqual(M.create(M.snapshot(s)).look,s.look)
+    }
+  }
+})

@@ -44,6 +44,7 @@ const Market = (() => {
     save=save||{}
     const player=actor(547,390),levels={},look={}
     for(const key of ['avatar','skin','shirts','hats','hair','cut'])look[key]=number(save.look?.[key],style[key].length-1)
+    look.cut=number(save.look?.cut,style.cut[look.avatar].length-1)
     const s={player,levels,look,count:Math.max(1,number(save.count,lands.length)),paid:{},
       money:number(save.money),earned:number(save.earned),sales:number(save.sales),markets:[],events:[],time:0}
     for(const id of Object.keys(items))levels[id]=number(save.levels?.[id],4)
