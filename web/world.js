@@ -13,12 +13,12 @@ const Grove = (() => {
     {id:'hen', name:'Hen Hollow', seed:137, crops:['egg'], cost:350}
   ]
   const upgrades = [
-    {id:'basket',name:'Bigger basket',icon:'🧺',cost:30,detail:'+3 carrying capacity',max:4},
-    {id:'boots',name:'Walking boots',icon:'🥾',cost:45,detail:'+20% walking speed',max:3},
-    {id:'helper',name:'Hire a picker',icon:'🧑‍🌾',cost:65,detail:'Harvest and restock this market',max:2,local:true},
-    {id:'cashier',name:'Hire a cashier',icon:'💰',cost:120,detail:'Bank sales here automatically',max:1,local:true},
+    {id:'basket',effect:'capacity',gain:3,name:'Bigger basket',icon:'🧺',cost:30,detail:'+3 carrying capacity',max:4},
+    {id:'boots',effect:'speed',gain:.2,name:'Walking boots',icon:'🥾',cost:45,detail:'+20% walking speed',max:3},
+    {id:'helper',effect:'picker',gain:1,name:'Hire a picker',icon:'🧑‍🌾',cost:65,detail:'Harvest and restock this market',max:2,local:true},
+    {id:'cashier',effect:'bank',gain:1,name:'Hire a cashier',icon:'💰',cost:120,detail:'Bank sales here automatically',max:1,local:true},
     ...Object.entries(items).map(([id,item])=>({id,name:item.name+(id==='egg'?' feed':' seeds'),icon:item.icon,
-      cost:item.price*5, detail:'Faster production and +50% value',max:4,crop:true}))
+      effect:id,gain:1,cost:item.price*5, detail:'Faster production and +50% value',max:4,crop:true}))
   ]
   const style = {currency:'Coins',symbol:'🪙',shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
     skin:['#ffca93','#be7751','#824630','#ffddb8'],hats:['Straw','Cap','None'],hair:['#663623','#e3993a','#34212c','#bd4d25']}
@@ -42,7 +42,9 @@ const Grove = (() => {
     for(const [bx,y] of [[127,205],[973,224],[158,585],[933,519],[625,613],[425,143]]){
       scenery.push({x:x+bx,y,kind:'bush',size:1,radius:26,flowers:true})
     }
-    const beds=m.crops.map((id,k)=>({id,x:x+310,y:258+k*214,w:286,h:148}))
+    const beds=m.crops.map((id,k)=>({
+      id,x:x+310-18*index%40,y:m.crops.length===1?354:258+k*214,w:286,h:148
+    }))
     return {...m,index,x,scenery,beds,stand:{x:x+758,y:320,w:216,h:72},
       till:{x:x+900,y:382},queue:[{x:x+720,y:418},{x:x+720,y:500},{x:x+720,y:582}],
       entry:{x:x+990,y:595},exit:{x:x+984,y:419}}

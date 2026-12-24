@@ -43,10 +43,20 @@ const Market = (() => {
       stock:q.stock,ready:q.ready,cash:q.cash,serial:q.serial-q.line.length,bags:q.workers.map(w=>w.bag)}))}
   }
   const current=s=>s.markets[Math.floor(s.player.x/width)]
-  const capacity=s=>6+3*s.levels.basket
-  const price=(s,id)=>Math.ceil(items[id].price*(1+.5*s.levels[id]))
+  // Effects stack, so new tiers or alternative upgrades can reuse an existing behavior.
+  const byEffect=new Map()
+  for(const u of upgrades){
+    if(!byEffect.has(u.effect))byEffect.set(u.effect,[])
+    byEffect.get(u.effect).push(u)
+  }
+  function bonus(s,effect,m){
+    return (byEffect.get(effect)||[]).reduce((sum,u)=>
+      sum+u.gain*s.levels[u.local?m.id+'-'+u.id:u.id],0)
+  }
+  const capacity=s=>6+bonus(s,'capacity')
+  const price=(s,id)=>Math.ceil(items[id].price*(1+.5*bonus(s,id)))
   function hire(s,q){
-    while(q.workers.length<s.levels[q.m.id+'-helper'])q.workers.push(actor(q.m.x+560,408))
+    while(q.workers.length<bonus(s,'picker',q.m))q.workers.push(actor(q.m.x+560,408))
   }
   function offers(s){
     const {m}=current(s),next=lands[s.count]
@@ -101,7 +111,7 @@ const Market = (() => {
     if(a.timer>0)return
     const {m}=q
     if(a.bag.length&&dist(a,m.stand)<158){
-      const id=a.bag.pop(),dest=s.markets.find(v=>v.m.crops.includes(id))
+      const id=a.bag.pop(),dest=m.crops.includes(id)?q:s.markets.find(v=>v.m.crops.includes(id))
       dest.stock[id]++
       fly(s,id,a,m.stand)
       a.timer=.12
@@ -121,14 +131,14 @@ const Market = (() => {
     s.time+=dt
     s.events=s.events.filter(e=>(e.t+=dt)<.65)
     const p=s.player
-    move(p,dx,dy,dt*225*(1+.2*s.levels.boots),s)
+    move(p,dx,dy,dt*225*(1+bonus(s,'speed')),s)
     const here=current(s)
     interact(s,here,p,dt)
     for(const q of s.markets.slice(0,s.count)){
       const {m}=q
       for(const id of m.crops){
         if(q.ready[id]<12){
-          q.growth[id]+=dt*(1+.45*s.levels[id])
+          q.growth[id]+=dt*(1+.45*bonus(s,id))
           if(q.growth[id]>=items[id].seconds){q.ready[id]++;q.growth[id]=0}
         }
       }
@@ -156,7 +166,7 @@ const Market = (() => {
         spawn(q)
         q.cool=1.4
       }
-      if(q.cash&&(s.levels[m.id+'-cashier']||dist(p,m.till)<80)){
+      if(q.cash&&(bonus(s,'bank',m)||dist(p,m.till)<80)){
         s.money+=q.cash;s.earned+=q.cash
         fly(s,'cash',m.till,here===q?p:m.till,'+'+q.cash)
         q.cash=0

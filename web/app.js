@@ -109,17 +109,20 @@ $('bag').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse toward your destination, use WASD or arrow keys, or touch and drag like a joystick.</p><p>Walk into a crop patch to fill your basket. Bring it beside the striped stall to unload. Each shopper waits for their full order.</p><p>Walk over the gold tray to bank sales. Buy upgrades or hire staff at each market. Follow the horizontal path between unlocked farms.</p><p>Tap your portrait to change outfits and the basket to inspect stock.</p>'
+  section.innerHTML='<p>Hold the mouse toward your destination, use WASD or arrow keys, or touch and drag like a joystick.</p><p>Walk into a crop patch to fill your basket. Bring it beside the striped stall to unload. Each shopper waits for their full order.</p><p>Walk over the gold tray to bank sales. Buy upgrades or hire staff at each market. Follow the horizontal path between unlocked farms.</p><p>Every five orders adds one bonus coin to future orders. Tap your portrait to change outfits and the basket to inspect stock.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
 $('symbol').textContent=style.symbol
 $('symbol').title=style.currency
 portrait.portrait(s.look)
+function arrow(p,b){
+  return ['→','↘','↓','↙','←','↖','↑','↗'][(Math.round(Math.atan2(b.y-p.y,b.x-p.x)*4/Math.PI)+8)%8]
+}
 function hud(){
   const q=Market.current(s),p=s.player,first=q.line[0],cap=Market.capacity(s)
   const goal=!started&&!s.sales?(matchMedia('(pointer:coarse)').matches?'Swipe to walk':'Hold mouse to walk')+' · Pick '+items[first.id].icon:
-    p.bag.length?'Bring crops to the market →':q.cash?'Collect '+style.symbol+' '+q.cash+' by the register':
-    q.stock[first.id]>=first.qty?'Serving the next customer…':'Harvest '+items[first.id].icon+' '+items[first.id].name+' × '+(first.qty-q.stock[first.id])
+    p.bag.length?'Bring crops to the market '+arrow(p,q.m.stand):q.cash?'Collect '+style.symbol+' '+q.cash+' by the register '+arrow(p,q.m.till):
+    q.stock[first.id]>=first.qty?'Serving the next customer…':'Harvest '+items[first.id].icon+' '+items[first.id].name+' × '+(first.qty-q.stock[first.id])+' '+arrow(p,q.m.beds.find(b=>b.id===first.id))
   const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money,load:p.bag.length+'/'+cap,goal}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
@@ -139,4 +142,4 @@ function frame(now){
   hud()
   requestAnimationFrame(frame)
 }
-requestAnimationFrame(frame)
+frame(performance.now())
