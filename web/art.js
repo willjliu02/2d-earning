@@ -258,15 +258,37 @@ function artwork(canvas){
     }
     for(const t of m.scenery)at(t.x-m.x,t.y-m.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
   }
-  const cache=new Map()
-  function landscape(m){
-    if(!cache.has(m.id)){
-      const layer=document.createElement('canvas'),prev=c
-      layer.width=2200;layer.height=1440
-      c=layer.getContext('2d');c.scale(2,2);c.lineCap='round';c.lineJoin='round'
-      ground(m);c=prev;cache.set(m.id,layer)
+  const terrain=new Map(),previews=new Map()
+  function layer(scale,render){
+    const surface=document.createElement('canvas'),prev=c
+    surface.width=Math.round(Grove.width*scale)
+    surface.height=Math.round(Grove.height*scale)
+    c=surface.getContext('2d')
+    try{
+      c.scale(surface.width/Grove.width,surface.height/Grove.height)
+      c.lineCap=c.lineJoin='round'
+      render()
+    }finally{c=prev}
+    return surface
+  }
+  function prepare(s,dpr){
+    // Keep a lid on backing pixels as more plots are added. Previews also serve resets.
+    const pixels=Grove.width*Grove.height*s.markets.length
+    const scale=Math.min(dpr,Math.sqrt(12e6/pixels))
+    const previewScale=Math.min(1,scale)
+    // A restored game can have upgraded farms. Locked previews must also suit a fresh reset.
+    const initial=s.count>1?Market.create():s
+    for(const q of initial.markets){
+      const {m}=q
+      terrain.set(m.id,layer(scale,()=>ground(m)))
+      if(!m.index)continue
+      previews.set(m.id,layer(previewScale,()=>{
+        c.drawImage(terrain.get(m.id),0,0,Grove.width,Grove.height)
+        c.translate(-m.x,-m.y)
+        drawPlot(initial,q,null,null,true)
+      }))
     }
-    c.drawImage(cache.get(m.id),0,0,1100,720)
+    tops.clear()
   }
   function animal(hen,phase){
     const coat=hen?'#fff6d8':'#fffdf5'
@@ -381,7 +403,7 @@ function artwork(canvas){
   }
   function gate(m,t){
     const g=m.gate
-    const open=Math.max(0,Math.min(1,(t-1.65)/.58))
+    const open=Math.max(0,Math.min(1,(t-fadeStart)/.58))
     at(g.x+g.dx*68,g.y+g.dy*68,()=>{
       for(const side of [-1,1]){
         const d=side*(34+open*63)
@@ -419,6 +441,67 @@ function artwork(canvas){
     planks(-66,-28,132,38)
     text(q.m.recipe?'GROCERY':'MARKET',0,-9,21,cream,'#8e4625')
   }
+  function drawPlot(s,q,behind,farmer,preview){
+    const {m}=q
+    for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),preview?0:s.time))
+    if(!preview)for(const u of Market.pads(s,q))pad(s,u)
+    if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
+    const staff=preview?[]:[...q.workers,q.cashier].filter(Boolean)
+    function drawWorker(a){
+      const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
+      at(a.x,a.y,()=>person(a,look),.92)
+    }
+    const rear=a=>a.y<=m.stand.y+16
+    for(const a of staff)if(rear(a))drawWorker(a)
+    if(behind===q)farmer()
+    // Draw opaque stall pieces over the farmer, leaving the open gaps visible.
+    at(m.stand.x,m.stand.y,()=>stand(q))
+    at(m.holder.x,m.holder.y,()=>{
+      // A dedicated timber loading platform stays visible before the first hire.
+      box(-57,-56,114,92,11,'#966435',ink,3)
+      for(let i=0;i<5;i++)planks(-54,-54+i*17,108,18)
+      for(const side of [-1,1])planks(side*49-6,-65,12,95)
+      const ids=Object.keys(q.holder)
+      shadow(37,10)
+      box(-36,-43,72,51,7,wood,ink,3)
+      const spacing=72/ids.length
+      ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
+      planks(-38,-22,76,27)
+      text('HOLDER',0,-8,12,cream,ink)
+    })
+    at(m.till.x,m.till.y,()=>{
+      box(-33,-29,66,51,12,'#976038',ink,3)
+      box(-31,-31,62,45,10,'#ffcb63',ink,2)
+      const n=Math.min(34,q.cash)
+      for(let i=0;i<n;i++){
+        oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
+        oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
+      }
+      coin(0,-10-n*5,15)
+      if(n)text(q.cash,0,-40-n*5,21,cream,ink)
+    })
+    if(preview)return
+    for(const a of [...q.line,...q.leaving]){
+      at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
+      if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
+        box(-30,-20,65,40,14,'white',ink,2.5)
+        fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
+      })
+    }
+    for(const a of staff)if(!rear(a))drawWorker(a)
+  }
+  const fadeStart=1.65
+  function shadePlot(m,t,cam){
+    if(t>=2.25)return
+    const fade=1-Math.max(0,(t-fadeStart)/.6)
+    box(m.x,m.y,Grove.width,Grove.height,0,'rgba(21,44,32,'+(.53*fade)+')')
+    const size=cam.overview?Math.min(2.3,Math.max(1,13/(54*cam.z))):1
+    at(m.x+Grove.width/2,m.y+Grove.height/2,()=>{
+      text(t<1.22?'🔒':'🔓',0,-54,100)
+      text(m.name,0,41,54,cream,ink)
+    },fade*size)
+  }
+  const cache=new Map()
   function draw(s,cam){
     tops.clear()
     const {z,x,y,w,h,dpr}=cam
@@ -427,7 +510,8 @@ function artwork(canvas){
     c.fillStyle='#90cf54';c.fillRect(0,0,w,h)
     c.save();c.translate(w/2-x*z,h/2-y*z);c.scale(z,z)
     const p=s.player
-    const visible=s.markets.slice(0,s.count).filter(({m})=>Math.abs(m.x+550-x)<550+w/z/2&&Math.abs(m.y+360-y)<360+h/z/2)
+    const visible=s.markets.filter(({m})=>Math.abs(m.x+Grove.width/2-x)<(Grove.width+w/z)/2&&
+      Math.abs(m.y+Grove.height/2-y)<(Grove.height+h/z)/2)
     // A repeating forest covers unused cells, including corners of the two-dimensional grid.
     if(!cache.has('forest')){
       const layer=document.createElement('canvas'),prev=c
@@ -441,7 +525,11 @@ function artwork(canvas){
     for(let i=Math.floor((x-w/(2*z))/390);i*390<x+w/(2*z);i++)
       for(let j=Math.floor((y-h/(2*z))/360);j*360<y+h/(2*z);j++)
         c.drawImage(cache.get('forest'),i*390,j*360)
-    for(const {m} of visible)at(m.x,m.y,()=>landscape(m))
+    const preview=m=>m.index>=s.count||(m.index===s.reveal?.index&&s.reveal.t<fadeStart)
+    for(const {m} of visible){
+      const tiles=preview(m)?previews:terrain
+      c.drawImage(tiles.get(m.id),m.x,m.y,Grove.width,Grove.height)
+    }
     const behind=visible.find(({m})=>Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
     function farmer(){
@@ -457,67 +545,24 @@ function artwork(canvas){
     }
     for(const q of visible){
       const {m}=q
-      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),s.time))
-      for(const u of Market.pads(s,q))pad(s,u)
-      if(m.gate&&m.index===s.count-1)gate(m,0)
+      const locked=m.index>=s.count
+      if(!preview(m))drawPlot(s,q,behind,farmer,false)
+      if(locked||s.reveal?.index===m.index)shadePlot(m,locked?0:s.reveal.t,cam)
+      if(m.gate&&m.index>=s.count-1)gate(m,0)
       if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
-      if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
-      const staff=[...q.workers,q.cashier].filter(Boolean)
-      function drawWorker(a){
-        const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
-        at(a.x,a.y,()=>person(a,look),.92)
-      }
-      const rear=a=>a.y<=m.stand.y+16
-      for(const a of staff)if(rear(a))drawWorker(a)
-      if(behind===q)farmer()
-      // Draw opaque stall pieces over the farmer, leaving the open gaps visible.
-      at(m.stand.x,m.stand.y,()=>stand(q))
-      at(m.holder.x,m.holder.y,()=>{
-        // A dedicated timber loading platform stays visible before the first hire.
-        box(-57,-56,114,92,11,'#966435',ink,3)
-        for(let i=0;i<5;i++)planks(-54,-54+i*17,108,18)
-        for(const side of [-1,1])planks(side*49-6,-65,12,95)
-        const ids=Object.keys(q.holder)
-        shadow(37,10)
-        box(-36,-43,72,51,7,wood,ink,3)
-        const spacing=72/ids.length
-        ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
-        planks(-38,-22,76,27)
-        text('HOLDER',0,-8,12,cream,ink)
-      })
-      at(m.till.x,m.till.y,()=>{
-        box(-33,-29,66,51,12,'#976038',ink,3)
-        box(-31,-31,62,45,10,'#ffcb63',ink,2)
-        const n=Math.min(34,q.cash)
-        for(let i=0;i<n;i++){
-          oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
-          oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
-        }
-        coin(0,-10-n*5,15)
-        if(n)text(q.cash,0,-40-n*5,21,cream,ink)
-      })
-      for(const a of [...q.line,...q.leaving]){
-        at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
-        if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
-          box(-30,-20,65,40,14,'white',ink,2.5)
-          fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
-        })
-      }
-      for(const a of staff)if(!rear(a))drawWorker(a)
     }
     if(!behind)farmer()
+    if(cam.overview){
+      for(const {m} of visible){
+        if(m.index>=s.count)continue
+        const size=Math.min(106,Math.max(32,14/z))
+        text(m.name,m.x+Grove.width/2,m.y+75,size,cream,ink)
+      }
+      oval(p.x,p.y,6/z,6/z,'#318cd9',cream,2/z)
+    }
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
       if(u)text(u.name+' · '+(u.cost-(s.paid[u.key]||0)),p.x,p.y<200? p.y+50:p.y-154,18,cream,ink)
-    }
-    if(s.reveal&&s.reveal.t<2.25){
-      const m=Grove.lands[s.reveal.index],t=s.reveal.t
-      const fade=1-Math.max(0,(t-1.65)/.6)
-      box(m.x,m.y,1100,720,0,'rgba(21,44,32,'+(.58*fade)+')')
-      at(m.x+550,m.y+360,()=>{
-        text(t<1.22?'🔒':'🔓',0,-54,100)
-        text(m.name,0,41,54,cream,ink)
-      },fade)
     }
     for(const e of s.events){
       if(e.id==='upgrade'){text('✓ '+e.label,e.x,e.y-95*e.t,21,cream,ink);continue}
@@ -540,5 +585,5 @@ function artwork(canvas){
     const dx=touch.x-touch.ox,dy=touch.y-touch.oy,k=Math.min(1,40/Math.hypot(dx,dy))
     oval(touch.ox+dx*k,touch.oy+dy*k,18,18,'#ffffffca',ink)
   }
-  return {draw,portrait,joystick,coin}
+  return {prepare,draw,portrait,joystick,coin}
 }

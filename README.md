@@ -17,6 +17,8 @@ Stand still for a quarter second on a labeled ground tile to start paying. Walk 
 | Hen Hollow | South from Sunny Acres | Pick up individual eggs from the straw and approach cows directly for milk cartons. The bakery consumes one of each to bake a cake in 2.5 seconds. Pick up the cake and deliver it to the grocery. |
 | Apple Vale | West from Hen Hollow | Apple trees |
 
+The game prepares the full world before the first frame. Tap Map or press M to pause and inspect all plots. Shaded farms remain locked, with no customers, production or purchases. Use Back, M or Escape to return.
+
 Buying land starts a five-second reveal. The farmer stays on the purchase tile. Walk through the new gate to enter. Select the portrait to choose a guy or girl and customize your hairstyle, hair color, hat, shirt and skin tone. Each farmer has seven distinct hairstyles. Back and Next cycle in either direction. Choose Reset and confirm to start over on this device.
 
 Progress uses localStorage on the current device and origin. Existing wallet, inventory and compatible upgrades carry forward. The old Hen Hollow moves south of Sunny Acres and its stocked eggs become bakery inputs. Walking speed upgrades are retired. Partial ground payments, bakery ingredients and work in progress survive reloads.

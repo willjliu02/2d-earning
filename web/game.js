@@ -104,6 +104,7 @@ const Market = (() => {
     while(q.workers.length<level(s,q.m,'helper'))q.workers.push(actor(q.m.x+560,q.m.y+408))
   }
   function pads(s,q){
+    if(q.m.index>=s.count)return []
     const {m}=q,list=[]
     for(const u of upgrades){
       const key=u.local?m.id+'-'+u.id:u.id,n=s.levels[key]

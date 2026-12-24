@@ -6,6 +6,7 @@ const key='market-grove-v2'
 let saved,storage=true
 try{saved=JSON.parse(localStorage.getItem(key)||localStorage.getItem('township-farm-v1'))}catch{storage=false}
 let s=Market.create(saved)
+art.prepare(s,Math.min(devicePixelRatio||1,2))
 function save(){
   try{localStorage.setItem(key,JSON.stringify(Market.snapshot(s)))}catch{storage=false}
 }
@@ -19,12 +20,22 @@ $('cancelReset').onclick=()=>resetPanel.close()
 $('confirmReset').onclick=()=>{
   stop()
   s=Market.create()
+  setOverview(false)
   save()
   portrait.portrait(s.look)
   hud()
   resetPanel.close()
 }
-const cam={},keys=new Set()
+const cam={overview:false},keys=new Set()
+function setOverview(open){
+  stop()
+  cam.overview=open
+  $('map').textContent=open?'Back':'Map'
+  $('map').setAttribute('aria-pressed',String(open))
+  camera()
+  art.draw(s,cam)
+}
+$('map').onclick=()=>setOverview(!cam.overview)
 let pointer=null
 function stop(){pointer=null;keys.clear()}
 window.addEventListener('blur',stop)
@@ -43,14 +54,18 @@ function camera(){
     const margin=Math.min(size/2,extent/2)
     return Math.max(origin+margin,Math.min(origin+extent-margin,value))
   }
-  // Ease from an area-centered view to player tracking as adjoining paths open.
-  const neighbors=lands.slice(0,s.reveal&&s.reveal.t<2?s.count-1:s.count)
-  const left=Math.min(...neighbors.map(n=>n.x)),top=Math.min(...neighbors.map(n=>n.y))
-  const width=Math.max(...neighbors.map(n=>n.x))+Grove.width-left
-  const height=Math.max(...neighbors.map(n=>n.y))+Grove.height-top
+  const {left,top,width,height}=Grove.bounds
+  if(cam.overview){
+    cam.z=Math.min((w-24)/width,Math.max(1,h-184)/height)
+    cam.x=left+width/2
+    cam.y=top+height/2
+    return
+  }
+  // Keep the same world limits before and after every purchase.
+  const border=90
   cam.z=base
-  cam.x=follow(p.x,left,w/base,width)
-  cam.y=follow(p.y,top,h/base,height)
+  cam.x=follow(p.x,left-border,w/base,width+2*border)
+  cam.y=follow(p.y,top-border,h/base,height+2*border)
   if(!s.reveal)return
   const {index,t}=s.reveal,next=lands[index]
   const u=Math.min(1,t/.95,(5-t)/1.05),mix=u*u*(3-2*u)
@@ -61,7 +76,7 @@ function camera(){
   cam.y+=((cy+p.y)/2-cam.y)*mix
 }
 world.onpointerdown=e=>{
-  if(s.reveal||pointer||e.button!==0)return
+  if(cam.overview||s.reveal||pointer||e.button!==0)return
   world.setPointerCapture(e.pointerId)
   pointer={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'}
 }
@@ -73,6 +88,11 @@ world.oncontextmenu=e=>e.preventDefault()
 onkeydown=e=>{
   if(panel.open||resetPanel.open||s.reveal)return
   const k=e.key.length===1?e.key.toLowerCase():e.key
+  if(k==='m'||(cam.overview&&k==='Escape')){
+    if(!e.repeat)setOverview(!cam.overview)
+    return
+  }
+  if(cam.overview)return
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
     keys.add(k);e.preventDefault()
   }
@@ -159,7 +179,7 @@ $('bag').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers carry up to 10 of each item per trip to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
+  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers carry up to 10 of each item per trip to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Use Map or press M to see the entire farm. Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
 function coinIcon(icon=document.createElement('canvas')){
@@ -173,6 +193,7 @@ function coinIcon(icon=document.createElement('canvas')){
 coinIcon($('symbol'))
 portrait.portrait(s.look)
 function hud(){
+  $('map').disabled=!!s.reveal
   const q=Market.current(s)
   const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money,load:s.player.bag.length+' items'}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
@@ -181,7 +202,7 @@ let last=performance.now()
 function frame(now){
   let dt=Math.min(.1,(now-last)/1000);last=now
   camera()
-  if(!panel.open&&!resetPanel.open&&!document.hidden){
+  if(!cam.overview&&!panel.open&&!resetPanel.open&&!document.hidden){
     while(dt>0){
       const step=Math.min(dt,1/60)
       Market.update(s,step,...direction())

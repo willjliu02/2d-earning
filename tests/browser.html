@@ -59,6 +59,23 @@ async function check(width,height){
     }
     el('close').click()
   }
+  el('map').click()
+  assert(el('map').getAttribute('aria-pressed')==='true','overview enabled')
+  const overview=canvas.getContext('2d')
+  const scale=Math.min((width-24)/2200,(height-184)/1440)
+  // Compare matching grass samples on the starting plot and its locked neighbors.
+  const brightness=(col,row)=>{
+    const x=(width/2+(col*1100+450-1100)*scale)*canvas.width/width
+    const y=(height/2+(row*720+185-720)*scale)*canvas.height/height
+    const [r,g,b]=overview.getImageData(x,y,1,1).data
+    return r+g+b
+  }
+  for(const [x,y] of [[0,1],[1,0],[1,1]]){
+    const shade=brightness(x,y)
+    assert(shade>60&&shade<brightness(0,0),'shaded area '+x+','+y)
+  }
+  el('map').click()
+  assert(el('map').getAttribute('aria-pressed')==='false','overview closed')
   el('reset').click()
   assert(el('resetPanel').open,'reset asks first')
   el('cancelReset').click()

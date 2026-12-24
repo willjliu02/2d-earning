@@ -59,6 +59,9 @@ const Grove = (() => {
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(990,615),exit:point(1010,438)}
   }
   const lands=maps.map(generate)
+  const left=Math.min(...lands.map(m=>m.x)),top=Math.min(...lands.map(m=>m.y))
+  const bounds={left,top,width:Math.max(...lands.map(m=>m.x))+width-left,
+    height:Math.max(...lands.map(m=>m.y))+height-top}
   function locate(x,y,count){
     return lands.find(m=>m.index<count&&x>=m.x&&x<m.x+width&&y>=m.y&&y<m.y+height)
   }
@@ -74,6 +77,6 @@ const Grove = (() => {
     if(m.baker&&Math.abs(x-m.baker.x)<94&&y>m.baker.y-84&&y<m.baker.y+22)return false
     return !m.scenery.some(t=>Math.abs(x-t.x)<50&&Math.hypot(x-t.x,y-t.y)<t.radius+12)
   }
-  return {items,recipes,maps,lands,style,upgrades,width,height,random,noise,generate,locate,walkable}
+  return {items,recipes,maps,lands,bounds,style,upgrades,width,height,random,noise,generate,locate,walkable}
 })()
 if(typeof module!=='undefined') module.exports=Grove

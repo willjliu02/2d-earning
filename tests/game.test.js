@@ -264,3 +264,22 @@ test('cashier loads the starting allowance per product and delivers partial load
   assert.ok(s.sales>0)
   assert.equal(s.money,0)
 })
+test('locked plots have real beds but reject movement, purchases and production',()=>{
+  const s=M.create()
+  for(const q of s.markets.slice(1)){
+    assert.ok(q.m.beds.length&&q.sites[q.m.crops[0]].length)
+    assert.deepEqual(M.pads(s,q),[])
+    for(let u=0;u<G.width;u+=30)for(let v=0;v<G.height;v+=30)
+      assert.equal(G.walkable(q.m.x+u,q.m.y+v,s.count),false)
+    const id=q.m.crops[0]
+    q.sites[id][0].ready=false;q.ready[id]--
+  }
+  const before=JSON.stringify(s.markets.slice(1))
+  run(s,15)
+  assert.equal(JSON.stringify(s.markets.slice(1)),before)
+  const next=s.markets[1]
+  s.money=100;pad(s,'open-orchard');run(s,9)
+  assert.equal(s.markets[1],next)
+  assert.equal(next.line.length,3)
+  assert.ok(G.walkable(next.m.till.x,next.m.till.y,s.count))
+})
