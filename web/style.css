@@ -4,7 +4,7 @@ body{margin:0;background:#90cf54;overflow:hidden;color:#502f22;font:800 18px ui-
 header,footer{position:fixed;display:flex;align-items:center;gap:12px;left:max(18px,env(safe-area-inset-left));right:max(18px,env(safe-area-inset-right));pointer-events:none}
 header{top:max(16px,env(safe-area-inset-top))}
 footer{bottom:max(20px,env(safe-area-inset-bottom));justify-content:space-between}
-button,.wallet,dialog,#goal{background:#fff4ce;color:inherit;border:3px solid #583723;border-radius:20px;box-shadow:inset 0 3px #fffc, inset 0 -4px #ebbb78,0 4px #683c24,0 7px 0 #3a391e36;font:inherit;padding:10px 16px}
+button,.wallet,dialog{background:#fff4ce;color:inherit;border:3px solid #583723;border-radius:20px;box-shadow:inset 0 3px #fffc, inset 0 -4px #ebbb78,0 4px #683c24,0 7px 0 #3a391e36;font:inherit;padding:10px 16px}
 button,.wallet{display:flex;align-items:center;gap:9px}
 button{pointer-events:auto;cursor:pointer;touch-action:manipulation}
 button:hover{filter:brightness(1.06)}
@@ -16,9 +16,7 @@ small{display:block;font-size:13px;color:#935027;font-weight:750;margin-top:2px}
 .wallet{min-width:118px;font-size:23px;justify-content:space-between}
 #symbol,#bag span{font-size:28px;line-height:1.15}
 #help,#close{width:54px;height:54px;border-radius:50%;justify-content:center;font-size:27px;background:#ffcf54}
-#goal{position:absolute;left:50%;transform:translateX(-50%);background:#493323ee;color:#fff7da;box-shadow:0 3px #36231944;border:2px solid #ffedbb;font-size:16px;white-space:nowrap}
-#shop,.buy{background:#68ca42;color:white;text-shadow:0 2px #316721;box-shadow:inset 0 3px #c1f786,inset 0 -5px #379137,0 4px #553521,0 7px #3a391e36}
-#shop span{font-size:24px}
+.buy{background:#68ca42;color:white;text-shadow:0 2px #316721;box-shadow:inset 0 3px #c1f786,inset 0 -5px #379137,0 4px #553521,0 7px #3a391e36}
 dialog{padding:20px;width:min(440px,94vw);max-height:84dvh;overscroll-behavior:contain}
 dialog::backdrop{background:#23322287;backdrop-filter:blur(4px)}
 .title,.row{display:flex;align-items:center;gap:10px;justify-content:space-between}
@@ -38,6 +36,4 @@ p{font-size:16px;line-height:1.55}
  #help{height:40px;width:40px;font-size:20px}
  .wallet{min-width:70px;font-size:16px;gap:4px;padding:6px}
  #symbol,#bag span{font-size:22px}
- #goal{bottom:62px;font-size:13px;padding:8px 12px}
 }
-@media(max-height:550px) and (min-width:560px){#goal{bottom:0}}

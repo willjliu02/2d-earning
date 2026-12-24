@@ -2,76 +2,129 @@ const test=require('node:test')
 const assert=require('node:assert/strict')
 const G=require('../web/world.js'),M=require('../web/game.js')
 function run(s,seconds,x=0,y=0){
-  for(let i=0;i<seconds*60;i++)M.update(s,1/60,x*100,y*100)
+  for(let i=0;i<Math.round(seconds*60);i++)M.update(s,1/60,x*100,y*100)
 }
-test('seeded scenery, bounded world and traversable market route',()=>{
+function place(s,{x,y}){
+  assert.ok(G.walkable(x,y,s.count),'blocked destination '+[x,y])
+  Object.assign(s.player,{x,y})
+}
+function pad(s,key,index=0){
+  const u=M.pads(s,s.markets[index]).find(u=>u.key===key)
+  assert.ok(u,key)
+  place(s,u)
+  return u
+}
+test('seeded terrain has walkable sources, pads, and east, south and west routes',()=>{
   for(const m of G.lands){
     assert.deepEqual(G.generate(G.maps[m.index],m.index),m)
-    assert.equal(G.walkable(m.stand.x,m.stand.y,3),false)
-    for(const b of m.beds)assert.ok(G.walkable(b.x,b.y,3))
-    assert.ok(G.walkable(m.till.x,m.till.y,3))
+    const s=M.create({count:m.index+1})
+    for(const point of [...m.beds,m.till,...M.pads(s,s.markets[m.index])])place(s,point)
+    if(!m.gate)continue
+    const {dx,dy}=m.gate
+    place(s,m.gate);run(s,1,dx,dy)
+    assert.equal(M.current(s).m,m)
+    s.count++;place(s,m.gate);run(s,1.5,dx,dy)
+    assert.equal(M.current(s).m.index,m.index+1)
+    run(s,1.5,-dx,-dy)
+    assert.equal(M.current(s).m,m)
   }
-  const s=M.create({count:3})
-  run(s,20,1)
-  assert.ok(s.player.x>=3260&&s.player.x<=3270)
-  run(s,20,-1)
-  assert.ok(s.player.x>=30&&s.player.x<35)
-  run(s,4,1);run(s,5,-1)
-  assert.ok(s.player.x<35)
 })
-test('walk from spawn to field, unload, serve, bank and regrow',()=>{
+test('stall blocks counter, canopy and sides while rear aisle accepts goods',()=>{
+  const s=M.create({bag:['tomato','tomato']}),q=M.current(s)
+  for(const x of [610,736,860])for(const y of [165,190,260,342,357])assert.equal(G.walkable(x,y,1),false)
+  place(s,{x:550,y:151});run(s,.85,1);run(s,1,0,1)
+  assert.ok(s.player.x>730&&s.player.y<=158)
+  assert.equal(q.stock.tomato,2)
+  run(s,1,1);assert.ok(s.player.x>890)
+})
+test('separate capacity and delivery filtering even with mixed bags',()=>{
+  const s=M.create({count:2}),q=M.current(s)
+  for(const m of G.lands.slice(0,2))for(const b of m.beds){
+    place(s,b);run(s,2)
+    assert.equal(M.carried(s.player,b.id),10)
+  }
+  assert.equal(s.player.bag.length,40)
+  place(s,{x:604,y:390});run(s,3)
+  assert.equal(s.player.bag.length,20)
+  assert.equal(s.markets[1].stock.berry,0)
+  assert.equal(M.carried(s.player,'berry'),10)
+  const copy=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  assert.deepEqual(copy.player.bag,s.player.bag)
+  assert.ok(q.cash>0)
+})
+test('walk to carrots, serve, pick up coins individually and regrow',()=>{
   const s=M.create(),q=M.current(s)
-  run(s,.6,-1,-1);run(s,1.3)
-  assert.equal(s.player.bag.length,M.capacity(s))
-  assert.equal(q.ready.carrot,6)
-  run(s,.38,0,1);run(s,1.1,1);run(s,1)
-  assert.equal(s.player.bag.length,0)
-  assert.equal(q.stock.carrot,5)
+  run(s,.75,-1,-1);run(s,1.9)
+  assert.equal(s.player.bag.length,10)
+  run(s,.38,1);run(s,.48,0,1);run(s,.46,1);run(s,1.6)
+  assert.equal(q.stock.carrot,9)
   assert.equal(q.line[0].id,'tomato')
   assert.equal(q.cash,6);assert.equal(s.money,0)
-  run(s,1,1)
-  assert.equal(q.cash,0);assert.equal(s.money,6)
-  run(s,20)
-  assert.equal(q.ready.carrot,12)
-  assert.equal(q.line.length,3)
+  place(s,q.m.till);run(s,1/60)
+  assert.equal(q.cash,5);assert.equal(s.money,1)
+  assert.equal(s.events.at(-1).target,s.player)
+  run(s,1);assert.equal(q.cash,0);assert.equal(s.money,6)
+  run(s,35);assert.equal(q.ready.carrot,12)
 })
-test('upgrades enforce costs, caps, and preserve player state',()=>{
-  const s=M.create()
-  assert.equal(M.buy(s,'helper'),false)
-  assert.equal(M.buy(s,'meadow-helper'),false)
-  s.money=5000
-  assert.ok(M.buy(s,'carrot'))
-  assert.equal(M.price(s,'carrot'),9)
-  for(let i=0;i<4;i++)assert.ok(M.buy(s,'basket'))
-  assert.equal(M.buy(s,'basket'),false)
-  assert.equal(M.capacity(s),18)
-  s.look.hats=2
-  assert.ok(M.buy(s,'open-orchard'))
-  assert.equal(M.current(s).m.id,'orchard')
-  assert.equal(M.buy(s,'open-orchard'),false)
-  const copy=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
-  assert.deepEqual(M.snapshot(copy),M.snapshot(s))
+test('pads require stopping, save partial funds, and charge one tier per visit',()=>{
+  let s=M.create({money:12})
+  pad(s,'basket');run(s,.36)
+  assert.ok(s.money>0&&s.money<12)
+  run(s,1);assert.equal(s.money,0);assert.equal(s.paid.basket,12)
+  s=M.create(M.snapshot(s));s.money=200;run(s,6)
+  assert.equal(M.capacity(s),14);assert.equal(s.money,182)
+  run(s,.4,1);run(s,.4,-1);run(s,5)
+  assert.equal(M.capacity(s),18);assert.equal(s.money,122)
+  pad(s,'meadow-garden');run(s,4)
+  assert.equal(M.columns(s,G.lands[0]),5)
+  assert.equal(s.markets[0].ready.tomato,15)
+  assert.equal(M.columns(s,G.lands[1]),4)
+  assert.ok(M.price(s,'carrot')>G.items.carrot.price)
 })
-test('automated farms keep earning while player travels',()=>{
-  const s=M.create({money:185})
-  M.buy(s,'meadow-helper');M.buy(s,'meadow-cashier')
-  run(s,120)
-  assert.ok(s.money>=100)
-  assert.ok(M.buy(s,'open-orchard'))
-  const before=s.money
-  run(s,180)
-  assert.ok(s.money>before+350)
-  assert.ok(M.buy(s,'open-hen'))
-  for(const q of s.markets){
-    s.player.x=q.m.x+550
-    if(!q.workers.length)assert.ok(M.buy(s,q.m.id+'-helper'))
+test('land reveal pins the avatar and staggers customer arrivals before control returns',()=>{
+  const s=M.create({money:100}),q=s.markets[1]
+  const {x,y}=pad(s,'open-orchard')
+  run(s,3.4);assert.equal(s.count,2);assert.equal(s.money,0)
+  run(s,1.9,1);assert.equal(q.line.length,0)
+  run(s,.4,1);assert.equal(q.line.length,1)
+  run(s,1,1);assert.equal(q.line.length,3)
+  assert.deepEqual([s.player.x,s.player.y],[x,y])
+  run(s,2);assert.equal(s.reveal,null)
+  run(s,1,1);assert.equal(M.current(s),q)
+})
+test('a cake requires both ingredients, survives saving and must be carried to the grocery',()=>{
+  let s=M.create({count:3,bag:['egg','carrot']})
+  const m=G.lands[2],counter={x:m.baker.x,y:m.baker.y+45},shop={x:m.stand.x,y:m.stand.y+55}
+  place(s,shop);run(s,1);assert.equal(s.player.bag.length,2)
+  place(s,counter);run(s,4)
+  assert.equal(s.markets[2].inputs.egg,1);assert.equal(s.markets[2].output,0)
+  s.player.bag.push('milk');run(s,.6)
+  assert.ok(s.markets[2].baking>0)
+  s=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  const q=s.markets[2]
+  place(s,shop);run(s,3);assert.equal(q.output,1);assert.equal(q.cash,0)
+  place(s,counter);run(s,.3);assert.deepEqual(s.player.bag,['carrot','cake'])
+  place(s,shop);run(s,.4);assert.equal(q.cash,65);assert.deepEqual(s.player.bag,['carrot'])
+})
+test('pickers and cashiers automate all four markets including bakery',()=>{
+  const s=M.create({count:4,money:740})
+  for(const m of G.lands){
+    for(const name of ['helper','cashier']){
+      pad(s,m.id+'-'+name,m.index);run(s,3.5)
+      assert.equal(M.level(s,m,name),1)
+    }
   }
+  const before=s.money
   run(s,100)
-  assert.ok(s.markets.slice(1).every(q=>q.cash>0))
+  assert.ok(s.money>before+350)
+  assert.ok(s.markets.every(q=>q.serial>6))
 })
-test('MVP balances migrate and invalid saves fall back safely',()=>{
+test('old Hen Hollow saves migrate, invalid inventory drops and avatar persists',()=>{
+  const s=M.create({count:3,x:2600,y:400,look:{avatar:1},markets:[{},{},{stock:{egg:6}}]})
+  assert.equal(M.current(s).m.id,'hen')
+  assert.equal(M.current(s).inputs.egg,6)
+  assert.equal(M.create(M.snapshot(s)).look.avatar,1)
   assert.equal(M.create({money:44,unlocked:{helper:true}}).markets[0].workers.length,1)
-  const s=M.create({count:-5,x:99999,y:200,bag:['poison'],levels:{boots:-1},money:-20})
-  assert.equal(s.count,1);assert.deepEqual(s.player.bag,[]);assert.equal(s.money,0)
-  assert.equal(s.player.x,547)
+  const bad=M.create({count:-5,x:99999,y:200,bag:['poison'],money:-20})
+  assert.equal(bad.count,1);assert.deepEqual(bad.player.bag,[]);assert.equal(bad.money,0)
 })

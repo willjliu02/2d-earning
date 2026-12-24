@@ -54,7 +54,17 @@ function artwork(canvas){
         oval(0,-4,11,19,'#ffc329','#99512e')
         for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++)oval(i*6,j*6-4,2.5,2.5,'#fff191')
         leaf(8,8,.6,1.5);leaf(-8,8,-.6,1.5)
-      }else if(id==='tomato'||id==='berry'){
+      }else if(id==='milk'){
+        box(-10,-10,20,27,5,'#fbfcff',ink)
+        box(-6,-17,12,9,3,'#fafaff',ink)
+        box(-8,-19,16,5,2,'#399ed6',ink)
+        box(-9,-2,18,11,2,'#96d6ff')
+      }else if(id==='cake'){
+        box(-16,-6,32,20,4,'#f4b556',ink)
+        line([-14,4,14,4],cream,4)
+        box(-17,-11,34,10,5,'#fffaf5',ink)
+        oval(0,-14,6,5,'#ee4340',ink)
+      }else if(id==='tomato'||id==='berry'||id==='apple'){
         oval(0,0,15,14,'#c43028','#822d24')
         oval(-2,-3,12,10,items[id].color)
         oval(-7,-4,4,2,'#ffb186')
@@ -81,6 +91,13 @@ function artwork(canvas){
       if(player)box(i*9-2,-35,5,19,2,'#ffe699')
     }
     if(player)box(-12,-25,24,12,3,'#244e78',ink)
+    if(look.avatar===1){
+      for(const side of [-1,1]){
+        oval(side*22,-42,9,21,locks,ink,2,side*-.22)
+        oval(side*23,-33,7,3,shirt,ink,1)
+        oval(side*23,-25,6,8,locks,ink)
+      }
+    }
     oval(0,-52,25,23,locks,ink,2.5)
     oval(-21,-47,6,7,skinTone,ink)
     box(-19,-65,42,35,15,skinTone,ink,2.4)
@@ -103,7 +120,9 @@ function artwork(canvas){
     if(a.bag.length){
       box(-36,-35,23,27,5,'#cf8342',ink)
       line([-34,-26,-15,-26],light,3)
-      a.bag.forEach((id,i)=>fruit(id,-27,-40-i*7,.64))
+      const stack=a.bag.slice(-13)
+      stack.forEach((id,i)=>fruit(id,-30,-40-i*7,.64))
+      if(a.bag.length>13)text(a.bag.length,-30,-148,15,cream,ink)
     }
   }
   function tree(t){
@@ -130,6 +149,7 @@ function artwork(canvas){
     for(const i of [x+7,x+w-7])oval(i,y+h/2,2,2,ink)
   }
   function ground(m){
+    box(0,0,1100,720,0,['#90cf54','#a4d85f','#85cc70','#99cf48'][m.index%4])
     const rand=i=>random(i+m.seed)
     for(let i=0;i<1000;i++){
       const x=rand(i)*1100,y=rand(i+2500)*800-30
@@ -140,7 +160,8 @@ function artwork(canvas){
         oval(x,y,3,3,'#f69e23')
       }
     }
-    const paths=[[0,380,1100,380],[540,166,540,572],[725,380,725,553,749,586,991,586],[311,247,311,484]]
+    const paths=[[165,388,965,388],[550,166,550,578],[696,388,696,553,723,606,991,606],[311,247,311,484],
+      ...m.paths.map(p=>[550,388,p.x-m.x,p.y-m.y])]
     for(const [color,w] of [['#8fc454',105],['#e7b669',95],['#ffda8d',88]]){
       for(const p of paths)line(p,color,w)
     }
@@ -150,45 +171,118 @@ function artwork(canvas){
       oval(x,y,rand(i+901)*7+2,3,i%3?'#ecb76d90':'#ffeca0')
     }
     for(const y of [135,663])for(let x=118;x<970;x+=86){
+      if(x>=460&&x<638&&m.paths.some(p=>p.dy===(y===135?-1:1)))continue
       planks(x,y-22,87,13);planks(x,y-37,87,13);planks(x-7,y-50,17,52)
     }
-    for(const t of m.scenery)if(!t.flowers&&t.y>-100&&t.y<830)
-      at(t.x-m.x,t.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
-    for(const {x:wx,y} of m.scenery.filter(t=>t.flowers)){
-      const x=wx-m.x
-      at(x,y,()=>tree({kind:'bush',size:1}),.65)
-      for(let i=0;i<6;i++)oval(x+rand(i)*45-23,y-rand(i+90)*25,3,3,i%2?'#ffacbf':cream)
-    }
+    for(const t of m.scenery)at(t.x-m.x,t.y-m.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
   }
   const cache=new Map()
   function landscape(m){
     if(!cache.has(m.id)){
       const layer=document.createElement('canvas'),prev=c
-      layer.width=2200;layer.height=1600
+      layer.width=2200;layer.height=1440
       c=layer.getContext('2d');c.scale(2,2);c.lineCap='round';c.lineJoin='round'
       ground(m);c=prev;cache.set(m.id,layer)
     }
-    c.drawImage(cache.get(m.id),0,0,1100,800)
+    c.drawImage(cache.get(m.id),0,0,1100,720)
   }
-  function field(b,count){
-    shadow(150,62)
-    box(-146,-74,292,159,22,'#96512f','#723e25',3)
-    box(-146,-76,292,152,22,'#edac5c','#8a4727',3)
-    box(-137,-67,274,134,15,'#aa5e38','#844326',3)
-    for(let j=0;j<3;j++){
+  function animal(hen,phase){
+    const coat=hen?'#fff6d8':'#fffdf5'
+    shadow(27,7)
+    for(const i of [-1,1])line([i*11,-12,i*11,-1],hen?'#ef9328':ink,5)
+    oval(-4,-22,hen?21:28,19,coat,ink)
+    if(hen){
+      oval(-12,-23,12,9,'#edc27c',wood)
+      oval(14,-38,12,15,coat,ink)
+      oval(12,-53,8,5,'#ef4242',ink)
+      line([23,-37,30,-36,24,-33],'#ed9920',4)
+      oval(18,-40,2,2,ink)
+    }else{
+      oval(-12,-28,11,10,'#473431')
+      c.translate(18,Math.sin(phase)*2)
+      for(const i of [-1,1])oval(i*16,-42,9,5,wood,ink)
+      box(-16,-48,32,33,11,coat,ink)
+      for(const i of [-1,1])oval(i*8,-35,2,3,ink)
+      oval(0,-22,16,9,'#fda997',ink)
+      for(const i of [-1,1])oval(i*6,-22,2,2,ink)
+    }
+  }
+  function field(b,count,cols,time){
+    const half=cols*30+6,source=items[b.id].source
+    shadow(half,62)
+    box(-half,-74,half*2,159,22,'#96512f','#723e25',3)
+    box(-half,-76,half*2,152,22,'#edac5c','#8a4727',3)
+    const pasture=['cow','hen','tree'].includes(source)
+    box(9-half,-67,half*2-18,134,15,pasture?'#afdb62':'#aa5e38','#844326',3)
+    if(pasture){
+      for(let i=0;i<cols-1;i++){
+        const x=(i-(cols-2)/2)*60
+        if(source==='tree'){
+          at(x,-5,()=>tree({kind:'tree',size:.9}),.77)
+          for(let j=0;j<4&&i*4+j<count;j++)fruit(b.id,x-17+j%2*32,-68+Math.floor(j/2)*25,.6)
+        }else{
+          at(x,-4+4*Math.sin(time+i),()=>animal(source==='hen',time*3+i),.86)
+        }
+      }
+      if(source!=='tree')for(let i=0;i<Math.min(count,cols);i++)fruit(b.id,(i-(cols-1)/2)*48,30,.79)
+      planks(8-half,49,half*2-16,12)
+      text(count,half-32,31,18,cream,ink)
+    }else for(let j=0;j<3;j++){
       const y=j*42-39
-      box(-129,y-18,258,35,17,'#814328')
-      box(-129,y-20,258,30,15,'#be7548')
-      for(let i=0;i<4;i++){
-        const x=i*64-96
-        oval(x,y+3,23,7,'#72371e')
-        for(let h=-1;h<=1;h+=2)leaf(x+h*14,y-4,h*1.1,.96)
-        if(j*4+i<count)fruit(b.id,x,y-6,1.16)
+      box(15-half,y-18,half*2-30,35,17,'#814328')
+      box(15-half,y-20,half*2-30,30,15,'#be7548')
+      for(let i=0;i<cols;i++){
+        const x=(i-(cols-1)/2)*56
+        oval(x,y+5,22,7,'#72371e')
+        if(source==='stalk'||source==='vine'){
+          line([x,y+6,x,y-30],'#306b2f',4)
+          for(const h of [-1,1])leaf(x+h*10,y-18,h*.95,1.1)
+        }
+        if(source==='bush')oval(x,y-5,23,14,'#4eac36','#266c3a')
+        for(const h of [-1,1])leaf(x+h*13,y-3,h*1.1,.96)
+        if(j*cols+i<count)fruit(b.id,x,y-(source==='stalk'?13:6),1.04)
       }
     }
-    at(-112,62,()=>{
-      planks(-6,-12,12,35);planks(-28,-33,56,42)
-      fruit(b.id,0,-12,.84)
+    at(31-half,60,()=>{
+      planks(-6,-12,12,35);planks(-25,-29,50,40)
+      fruit(b.id,0,-10,.8)
+    })
+  }
+  function bakery(q){
+    shadow(86,20)
+    box(-79,-81,158,90,12,'#aa6540',ink,3)
+    box(-71,-54,142,50,7,'#52312b',ink)
+    planks(-84,-91,168,31)
+    text(Grove.recipes[q.m.recipe].name.toUpperCase(),0,-75,19,cream,ink)
+    Object.keys(q.inputs).forEach((id,i)=>{
+      fruit(id,-54+i*44,-31,.66)
+      text(q.inputs[id],-37+i*44,-29,14,cream)
+    })
+    fruit(q.m.recipe,42,-32,1)
+    text(q.output,62,-29,15,cream)
+    planks(-83,-8,166,19)
+    if(q.baking)box(-75,-4,150*(1-q.baking/Grove.recipes[q.m.recipe].seconds),8,4,'#88ef57')
+  }
+  function pad(s,u){
+    const paid=s.paid[u.key]||0,active=s.funding?.key===u.key
+    at(u.x,u.y,()=>{
+      box(-58,-30,116,62,15,'#4a703bcc','#fff6ce',3)
+      if(active)box(-54,-26,108,54,12,'#fff79849')
+      text(u.name,0,-12,15,cream,ink)
+      coin(-22,10,9);text(u.cost-paid,12,10,17,cream,ink)
+      if(paid)box(-49,24,98*paid/u.cost,5,2,'#fff35d')
+    })
+  }
+  function gate(m,t){
+    const g=m.gate
+    const open=Math.max(0,Math.min(1,(t-1.65)/.58))
+    at(g.x+g.dx*68,g.y+g.dy*68,()=>{
+      for(const side of [-1,1]){
+        const d=side*(34+open*63)
+        if(g.dx)planks(-8,d-34,16,68)
+        else planks(d-34,-9,68,18)
+      }
+      if(!open)text(t<1.22?'🔒':'🔓',0,0,31)
     })
   }
   function stand(q){
@@ -199,10 +293,11 @@ function artwork(canvas){
     for(let i=-5;i<=5;i++)planks(i*19-9,-41,19,54)
     planks(-116,-51,232,20)
     planks(-109,-12,218,16)
-    q.m.crops.forEach((id,i)=>{
+    q.m.products.forEach((id,i)=>{
       const x=-72+i*59
       box(x-26,-74,54,39,5,'#78432b',ink)
-      for(let j=0;j<3;j++)fruit(id,x-15+j*15,-58,.72)
+      for(let j=0;j<Math.min(q.stock[id],3);j++)fruit(id,x-15+j*15,-58,.72)
+      if(!q.stock[id])fruit(id,x,-59,.58)
       planks(x-27,-51,55,19)
       text(q.stock[id],x,-41,15,cream,ink)
     })
@@ -218,7 +313,7 @@ function artwork(canvas){
       line([x+4,-108,x+24,-108],'#ffffff70',3)
     }
     planks(-66,-177,132,38)
-    text('MARKET',0,-157,23,cream,'#8e4625')
+    text(q.m.recipe?'GROCERY':'MARKET',0,-157,21,cream,'#8e4625')
   }
   function draw(s,cam){
     const {z,x,y,w,h,dpr}=cam
@@ -226,34 +321,55 @@ function artwork(canvas){
     c.lineJoin=c.lineCap='round'
     c.fillStyle='#90cf54';c.fillRect(0,0,w,h)
     c.save();c.translate(w/2-x*z,h/2-y*z);c.scale(z,z)
-    // Extend the forest beyond the play area on wide and tall screens.
-    const left=x-w/(2*z),right=x+w/(2*z)
-    for(let j=Math.floor((y-h/(2*z))/60);j<=(y+h/(2*z)+140)/60;j++){
-      for(let i=Math.floor(left/65)-1;i<=right/65+1;i++){
-        const r=random(i+897*j),px=i*65,py=j*60+r*20
-        if(px>=0&&px<=s.count*1100&&py>0&&py<755)continue
-        at(px,py,()=>tree({size:r+.5}),.9+.3*r)
+    const p=s.player
+    const visible=s.markets.slice(0,s.count).filter(({m})=>Math.abs(m.x+550-x)<550+w/z/2&&Math.abs(m.y+360-y)<360+h/z/2)
+    // A repeating forest covers unused cells, including corners of the two-dimensional grid.
+    if(!cache.has('forest')){
+      const layer=document.createElement('canvas'),prev=c
+      layer.width=390;layer.height=360;c=layer.getContext('2d')
+      for(let j=0;j<9;j++)for(let i=-1;i<7;i++){
+        const r=random(i+j*57)
+        at(i*65,j*60+r*20,()=>tree({size:r+.5}),.9+.3*r)
       }
+      c=prev;cache.set('forest',layer)
     }
-    const visible=s.markets.slice(0,s.count).filter(q=>Math.abs(q.m.x+550-x)<550+w/z/2)
-    for(const {m} of visible)at(m.x,0,()=>landscape(m))
+    for(let i=Math.floor((x-w/(2*z))/390);i*390<x+w/(2*z);i++)
+      for(let j=Math.floor((y-h/(2*z))/360);j*360<y+h/(2*z);j++)
+        c.drawImage(cache.get('forest'),i*390,j*360)
+    for(const {m} of visible)at(m.x,m.y,()=>landscape(m))
+    const behind=visible.some(({m})=>Math.abs(p.x-m.stand.x)<151&&p.y<m.stand.y&&p.y>=m.y)
+    const wallet=Market.wallet(s)
+    function farmer(){
+      at(p.x,p.y,()=>person(p,s.look,true),1.12)
+      for(let i=0;i<wallet.n;i++){
+        oval(wallet.x,p.y-16-i*4,13,6,'#eba627','#a66716',1.5)
+        oval(wallet.x,p.y-18-i*4,12,5,'#ffde36','#fff09a',1)
+      }
+      if(!p.bag.length)at(p.x,p.y-118+4*Math.sin(s.time*4),()=>{
+        line([-9,-7,0,1,9,-7],ink,10);line([-9,-7,0,1,9,-7],'#fff353',6)
+      })
+    }
     for(const q of visible){
       const {m}=q
-      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.ready[b.id]))
+      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.ready[b.id],Market.columns(s,m),s.time))
+      for(const u of Market.pads(s,q))pad(s,u)
+      if(m.gate&&m.index===s.count-1)gate(m,0)
+      if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
+      if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
+      if(behind&&Market.current(s)===q)farmer()
       at(m.stand.x,m.stand.y,()=>stand(q))
+      if(Market.level(s,m,'cashier'))at(m.stand.x+111,m.stand.y+3,()=>person({face:-1,bag:[]},{skin:2,shirts:1,hair:1,hats:1}),.78)
       at(m.till.x,m.till.y,()=>{
         box(-33,-29,66,51,12,'#976038',ink,3)
         box(-31,-31,62,45,10,'#ffcb63',ink,2)
-        for(let i=0;i<Math.min(7,1+Math.floor(q.cash/6));i++)coin(0,-9-i*5,15)
-        if(q.cash)text('+'+q.cash,0,-66,22,cream,ink)
+        text('$',0,-8,25,wood)
+        const n=Math.min(34,q.cash)
+        for(let i=0;i<n;i++){
+          oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
+          oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
+        }
+        if(n)text(q.cash,0,-28-n*5,21,cream,ink)
       })
-      if(m.index+1===s.count&&Grove.lands[s.count]){
-        at(m.x+1050,380,()=>{
-          for(let i=-2;i<=2;i++)planks(-11,i*31-16,22,32)
-          planks(-42,-24,84,46)
-          text('🔒',0,-2,24)
-        })
-      }
       for(const a of [...q.line,...q.leaving]){
         at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
         if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
@@ -263,16 +379,26 @@ function artwork(canvas){
       }
       for(const a of q.workers)at(a.x,a.y,()=>person(a,{skin:1,shirts:3,hair:2,hats:1}),.92)
     }
-    const p=s.player
-    at(p.x,p.y,()=>person(p,s.look,true),1.12)
-    if(!p.bag.length){
-      at(p.x,p.y-118+4*Math.sin(s.time*4),()=>{
-        line([-9,-7,0,1,9,-7],ink,10);line([-9,-7,0,1,9,-7],'#fff353',6)
-      })
+    if(!behind)farmer()
+    if(s.funding&&!s.funding.done){
+      const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
+      if(u)text(u.name+' · '+(u.cost-(s.paid[u.key]||0)),p.x,p.y<200? p.y+50:p.y-154,18,cream,ink)
+    }
+    if(s.reveal&&s.reveal.t<2.25){
+      const m=Grove.lands[s.reveal.index],t=s.reveal.t
+      const fade=1-Math.max(0,(t-1.65)/.6)
+      box(m.x,m.y,1100,720,0,'rgba(21,44,32,'+(.58*fade)+')')
+      at(m.x+550,m.y+360,()=>{
+        text(t<1.22?'🔒':'🔓',0,-54,100)
+        text(m.name,0,41,54,cream,ink)
+      },fade)
     }
     for(const e of s.events){
-      const f=Math.min(1,e.t/.52),ex=e.x+(e.toX-e.x)*f,ey=e.y+(e.toY-e.y)*f-66*Math.sin(Math.PI*f)
-      if(e.id==='cash'){coin(ex,ey);text(e.label,ex,ey-26,18,cream,ink)}
+      if(e.id==='upgrade'){text('✓ '+e.label,e.x,e.y-95*e.t,21,cream,ink);continue}
+      const dest=e.target&&(e.id==='cash'?wallet:e.target)
+      const endX=dest?dest.x:e.toX,endY=dest?dest.y-40:e.toY
+      const f=Math.min(1,e.t/.52),ex=e.x+(endX-e.x)*f,ey=e.y+(endY-e.y)*f-66*Math.sin(Math.PI*f)
+      if(e.id==='cash'){coin(ex,ey);if(e.label)text(e.label,ex,ey-26,18,cream,ink)}
       else fruit(e.id,ex,ey)
     }
     c.restore()

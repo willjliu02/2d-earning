@@ -21,14 +21,14 @@ async function check(width,height){
   for(let i=0;i<data.length;i+=400)colors.add(data[i]*65536+data[i+1]*256+data[i+2])
   assert(colors.size>30,'painted canvas')
   assert(el('place').textContent==='Clover Meadow','HUD')
-  for(const id of ['profile','shop','bag','help']){
+  for(const id of ['profile','bag','help']){
     el(id).click()
     assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
     el('close').click()
   }
   const rect=id=>el(id).getBoundingClientRect()
   assert(rect('profile').right<=doc.querySelector('.wallet').getBoundingClientRect().left,'header overlap')
-  assert(rect('goal').bottom<=rect('shop').top||rect('goal').right<=rect('shop').left,'footer overlap')
+  assert(!el('goal')&&!el('shop'),'on-map upgrades only')
   frame.remove()
 }
 (async()=>{
