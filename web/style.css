@@ -37,3 +37,18 @@ p{font-size:16px;line-height:1.55}
  .wallet{min-width:70px;font-size:16px;gap:4px;padding:6px}
  #symbol,#bag span{font-size:22px}
 }
+
+#reset{font-size:15px;color:#8c3427}
+#resetPanel{font-size:16px}
+#confirmReset{color:white;background:#be382b;box-shadow:inset 0 -4px #97241b,0 3px #583723}
+
+.preview{display:block;margin:8px auto;background:#94d7f2;border:3px solid #714126;border-radius:50%;width:112px;height:112px}
+.choice{gap:7px;padding:9px 0}
+.choice>span{width:20px;height:20px;border:2px solid #583723;border-radius:50%}
+.choice button{min-height:44px;font-size:14px}
+@media(max-width:400px){
+ dialog{padding:13px}
+ .choice{font-size:14px;gap:5px}
+ .choice button{padding:7px}
+ .choice>span{width:14px;height:14px}
+}

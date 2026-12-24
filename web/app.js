@@ -5,11 +5,25 @@ const {style,items,lands}=Grove
 const key='market-grove-v2'
 let saved,storage=true
 try{saved=JSON.parse(localStorage.getItem(key)||localStorage.getItem('township-farm-v1'))}catch{storage=false}
-const s=Market.create(saved)
+let s=Market.create(saved)
 function save(){
   try{localStorage.setItem(key,JSON.stringify(Market.snapshot(s)))}catch{storage=false}
 }
 setInterval(save,3000)
+const resetPanel=$('resetPanel')
+$('reset').onclick=()=>{
+  stop()
+  resetPanel.showModal()
+}
+$('cancelReset').onclick=()=>resetPanel.close()
+$('confirmReset').onclick=()=>{
+  stop()
+  s=Market.create()
+  save()
+  portrait.portrait(s.look)
+  hud()
+  resetPanel.close()
+}
 const cam={},keys=new Set()
 let pointer=null
 function stop(){pointer=null;keys.clear()}
@@ -57,7 +71,7 @@ world.onpointermove=e=>{
 world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)stop()}
 world.oncontextmenu=e=>e.preventDefault()
 onkeydown=e=>{
-  if(panel.open||s.reveal)return
+  if(panel.open||resetPanel.open||s.reveal)return
   const k=e.key.length===1?e.key.toLowerCase():e.key
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
     keys.add(k);e.preventDefault()
@@ -80,34 +94,51 @@ function show(title){
   section.replaceChildren()
   if(!panel.open){panel.showModal();panel.scrollTop=0}
 }
-function row(icon,name,detail,button,action,disabled=false){
+function row(icon,name,detail){
   const el=document.createElement('div')
   el.className='row'
   el.innerHTML='<span></span><div><b></b><small></small></div>'
   el.firstChild.textContent=icon
   el.querySelector('b').textContent=name
   el.querySelector('small').textContent=detail
-  if(button){
-    const b=document.createElement('button')
-    b.textContent=button;b.onclick=action;b.disabled=disabled;b.className='buy'
-    el.append(b)
-  }
   section.append(el)
+  return el
 }
 $('close').onclick=()=>panel.close()
 panel.onclose=save
-$('profile').onclick=function avatar(){
+$('profile').onclick=()=>{
   show('Your farmer')
-  for(const [k,name] of Object.entries({avatar:'Farmer',hats:'Hat',skin:'Skin tone',hair:'Hair',shirts:'Shirt'})){
-    const i=s.look[k]
-    row(['🙂','🧑‍🌾','🎨','✂️','👕'][section.childElementCount],name,['avatar','hats'].includes(k)?style[k][i]:'Color '+(i+1),'Next ›',()=>{
-      s.look[k]=(i+1)%style[k].length;portrait.portrait(s.look);avatar()
-    })
-    if(!['avatar','hats'].includes(k))section.lastChild.firstChild.style.background=style[k][i]
+  const preview=$('face').cloneNode()
+  preview.removeAttribute('id')
+  preview.className='preview'
+  section.append(preview)
+  const live=artwork(preview)
+  live.portrait(s.look)
+  const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt'}
+  for(const [k,name] of Object.entries(options)){
+    const choices=style[k],el=row('',name,'')
+    el.classList.add('choice')
+    const label=el.querySelector('small')
+    label.setAttribute('aria-live','polite')
+    function select(delta){
+      const i=(s.look[k]+delta+choices.length)%choices.length
+      s.look[k]=i
+      const color=choices[i].startsWith('#')
+      el.firstChild.hidden=!color
+      if(color)el.firstChild.style.background=choices[i]
+      label.textContent=(color?'':choices[i]+' · ')+(i+1)+' / '+choices.length
+      if(delta){portrait.portrait(s.look);live.portrait(s.look)}
+    }
+    for(const [delta,caption] of [[-1,'‹ Back'],[1,'Next ›']]){
+      const button=document.createElement('button')
+      button.textContent=caption
+      button.setAttribute('aria-label',(delta<0?'Previous ':'Next ')+name.toLowerCase())
+      button.className=delta<0?'back':'buy'
+      button.onclick=()=>select(delta)
+      el.append(button)
+    }
+    select(0)
   }
-  const preview=$('face').cloneNode();preview.removeAttribute('id')
-  artwork(preview).portrait(s.look);preview.style='display:block;margin:auto'
-  section.prepend(preview)
 }
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
@@ -121,7 +152,7 @@ $('bag').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the wooden holder. Cashiers move those items to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every five orders adds one bonus coin per sale.</p>'
+  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers move those items to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
   row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
 }
 $('symbol').textContent=style.symbol
@@ -136,7 +167,7 @@ let last=performance.now()
 function frame(now){
   let dt=Math.min(.1,(now-last)/1000);last=now
   camera()
-  if(!panel.open&&!document.hidden){
+  if(!panel.open&&!resetPanel.open&&!document.hidden){
     while(dt>0){
       const step=Math.min(dt,1/60)
       Market.update(s,step,...direction())

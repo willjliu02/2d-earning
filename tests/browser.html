@@ -24,8 +24,29 @@ async function check(width,height){
   for(const id of ['profile','bag','help']){
     el(id).click()
     assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
+    if(id==='profile'){
+      const preview=doc.querySelector('.preview')
+      const original=preview.toDataURL()
+      const rows=doc.querySelectorAll('.choice')
+      assert(rows.length===6,'farmer controls')
+      for(const row of rows){
+        const label=row.querySelector('small'),first=label.textContent
+        row.querySelector('.back').click()
+        assert(label.textContent!==first,'back wraps')
+        row.querySelector('.buy').click()
+        assert(label.textContent===first,'forward restores selection')
+      }
+      doc.querySelector('[aria-label="Next hairstyle"]').click()
+      assert(preview.toDataURL()!==original,'hairstyle updates preview')
+      doc.querySelector('[aria-label="Previous hairstyle"]').click()
+      assert(preview.toDataURL()===original,'previous hairstyle restored')
+    }
     el('close').click()
   }
+  el('reset').click()
+  assert(el('resetPanel').open,'reset asks first')
+  el('cancelReset').click()
+  assert(!el('resetPanel').open,'cancel reset')
   const rect=id=>el(id).getBoundingClientRect()
   assert(rect('profile').right<=doc.querySelector('.wallet').getBoundingClientRect().left,'header overlap')
   assert(!el('goal')&&!el('shop'),'on-map upgrades only')

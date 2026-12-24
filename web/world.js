@@ -1,14 +1,14 @@
 // Ground coordinates are independent of the camera. Map order is the unlock order.
 const Grove = (() => {
   const items = {
-    carrot:{name:'Carrot',icon:'🥕',price:6,seconds:3,source:'root'},
-    tomato:{name:'Tomato',icon:'🍅',price:9,seconds:4,source:'vine',color:'#ed4937'},
-    corn:{name:'Corn',icon:'🌽',price:14,seconds:5,source:'stalk'},
-    berry:{name:'Strawberry',icon:'🍓',price:20,seconds:6,source:'bush',color:'#ed3061'},
+    carrot:{name:'Carrot',icon:'🥕',price:3,seconds:3,source:'root'},
+    tomato:{name:'Tomato',icon:'🍅',price:4,seconds:4,source:'vine',color:'#ed4937'},
+    corn:{name:'Corn',icon:'🌽',price:7,seconds:5,source:'stalk'},
+    berry:{name:'Strawberry',icon:'🍓',price:10,seconds:6,source:'bush',color:'#ed3061'},
     egg:{name:'Egg',icon:'🥚',seconds:4,source:'hen'},
     milk:{name:'Milk',icon:'🥛',seconds:4,source:'cow'},
-    cake:{name:'Cake',icon:'🍰',price:65,source:'bakery'},
-    apple:{name:'Apple',icon:'🍎',price:42,seconds:5,source:'tree',color:'#f53534'}
+    cake:{name:'Cake',icon:'🍰',price:32,source:'bakery'},
+    apple:{name:'Apple',icon:'🍎',price:21,seconds:5,source:'tree',color:'#f53534'}
   }
   const recipes={cake:{name:'Bakery',inputs:{egg:1,milk:1},seconds:2.5}}
   const maps = [
@@ -21,9 +21,10 @@ const Grove = (() => {
     {id:'garden',name:'Grow plot',cost:40,max:2,x:175,y:597,local:true},
     {id:'basket',name:'Basket +4',cost:30,max:4,x:306,y:597},
     {id:'helper',name:'Picker',cost:65,max:2,x:437,y:597,local:true},
-    {id:'cashier',name:'Cashier',cost:120,max:1,x:947,y:192,local:true}
+    {id:'cashier',name:'Cashier',cost:120,max:1,x:550,y:195,local:true}
   ]
   const style={currency:'Coins',symbol:'🪙',avatar:['Guy','Girl'],shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
+    cut:['Classic','Side sweep','Curls','Bob','Braids','Ponytail','Spikes'],
     skin:['#ffca93','#be7751','#824630','#ffddb8'],hats:['Straw','Cap','None'],hair:['#663623','#e3993a','#34212c','#bd4d25']}
   const width=1100,height=720
   const random=n=>{let v=Math.sin(n*12.9898)*43758.5453;return v-Math.floor(v)}
@@ -51,7 +52,7 @@ const Grove = (() => {
     const path=maps[index+1]&&paths.at(-1)
     const gate=path&&{...point(550+path.dx*456,path.dy?360+path.dy*237:388),dx:path.dx,dy:path.dy}
     return {...m,index,x,y,scenery,beds,paths,gate,products:m.recipe?[m.recipe]:m.crops,
-      holder:point(543,258),stand:point(736,342),till:point(902,382),baker:m.recipe?point(930,537):null,
+      holder:point(939,270),stand:point(736,342),till:point(870,392),baker:m.recipe?point(930,537):null,
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(990,615),exit:point(1010,438)}
   }
   const lands=maps.map(generate)
@@ -67,8 +68,6 @@ const Grove = (() => {
         (p.dx?Math.abs(v-388)<52&&(u-550)*p.dx>0:Math.abs(u-550)<50&&(v-360)*p.dy>0))
       if(!open)return false
     }
-    // Include the canopy, counter and the player's foot radius. Leave a rear aisle.
-    if(Math.abs(x-m.stand.x)<151&&y>m.stand.y-184&&y<m.stand.y+39)return false
     if(m.baker&&Math.abs(x-m.baker.x)<94&&y>m.baker.y-84&&y<m.baker.y+22)return false
     return !m.scenery.some(t=>Math.abs(x-t.x)<50&&Math.hypot(x-t.x,y-t.y)<t.radius+12)
   }

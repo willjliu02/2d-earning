@@ -94,7 +94,25 @@ function artwork(canvas){
       if(player)box(i*9-2,-35,5,19,2,'#ffe699')
     }
     if(player)box(-12,-25,24,12,3,'#244e78',ink)
-    if(look.avatar===1){
+    const cut=style.cut[look.cut??0]
+    if(cut==='Bob'){
+      box(-28,-70,56,44,16,locks,ink,2.5)
+      for(const side of [-1,1])oval(23*side,-40,7,15,locks,ink,2,-side*.2)
+    }else if(cut==='Curls'){
+      for(let i=0;i<10;i++){
+        const theta=Math.PI*i/9
+        oval(26*Math.cos(theta),-49-26*Math.sin(theta),10,11,locks,ink,2)
+      }
+    }else if(cut==='Ponytail'){
+      oval(-28,-54,8,9,shirt,ink)
+      oval(-35,-39+step*3,10,20,locks,ink,2,.32)
+      line([-38,-48,-41,-38],'#ffffff44',3)
+    }else if(cut==='Braids'){
+      for(const side of [-1,1]){
+        for(let i=0;i<5;i++)oval(side*(26+i%2*3),-52+i*7,7-i*.45,7,locks,ink,1.5,side*.5)
+        box(side*26-6,-22,12,6,3,shirt,ink,1.5)
+      }
+    }else if(cut==='Classic'&&look.avatar===1){
       for(const side of [-1,1]){
         oval(side*22,-42,9,21,locks,ink,2,side*-.22)
         oval(side*23,-33,7,3,shirt,ink,1)
@@ -106,10 +124,27 @@ function artwork(canvas){
     box(-19,-65,42,35,15,skinTone,ink,2.4)
     for(const i of [-1,1]){
       oval(i*10+4,-48,2.6,4,ink)
+      if(look.avatar===1)line([i*10+4,-50,i*14+4,-52],ink,1.7)
       oval(i*13+3,-42,4,2,'#e8735877')
     }
     line([1,-40,4,-38,7,-40],ink,1.8)
-    for(let i=-2;i<=2;i++)oval(i*9,-65+Math.abs(i)*2,7,7,locks)
+    if(cut==='Side sweep'||cut==='Ponytail'){
+      oval(-6,-64,20,8,locks,null,0,-.45)
+      oval(16,-65,11,6,locks,null,0,.69)
+      line([-18,-59,-10,-62,-4,-66],'#ffffff44',2)
+    }else if(cut==='Bob'){
+      box(-22,-70,44,14,5,locks)
+      for(const x of [-10,0,10])line([x,-61,x-1,-56],ink,1.4)
+    }else if(cut==='Spikes'){
+      for(let i=-2;i<=2;i++){
+        const x=i*9
+        c.beginPath();c.moveTo(x-7,-63);c.lineTo(x+3,-86+Math.abs(i)*4)
+        c.lineTo(x+7,-61);c.lineTo(x,-54);paint(locks,ink,1.5)
+      }
+      oval(0,-65,21,6,locks)
+    }else{
+      for(let i=-2;i<=2;i++)oval(i*9,-65+Math.abs(i)*2,7,cut==='Curls'?10:7,locks)
+    }
     if(hats[look.hats]==='Straw'){
       oval(0,-69,33,10,'#e69832',ink,2.5)
       oval(0,-72,32,8,'#ffdb69')
@@ -363,7 +398,7 @@ function artwork(canvas){
       for(let j=Math.floor((y-h/(2*z))/360);j*360<y+h/(2*z);j++)
         c.drawImage(cache.get('forest'),i*390,j*360)
     for(const {m} of visible)at(m.x,m.y,()=>landscape(m))
-    const behind=visible.some(({m})=>Math.abs(p.x-m.stand.x)<151&&p.y<m.stand.y&&p.y>=m.y)
+    const behind=visible.find(({m})=>Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
     function farmer(){
       at(p.x,p.y,()=>person(p,s.look,true),1.12)
@@ -382,20 +417,31 @@ function artwork(canvas){
       if(m.gate&&m.index===s.count-1)gate(m,0)
       if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
       if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
-      if(behind&&Market.current(s)===q)farmer()
-      at(m.stand.x,m.stand.y,()=>stand(q))
-      if(q.workers.length||q.cashier||Object.values(q.holder).some(Boolean)){
-        at(m.holder.x,m.holder.y,()=>{
-          const ids=Object.keys(q.holder)
-          shadow(37,10)
-          box(-36,-43,72,51,7,wood,ink,3)
-          const spacing=72/ids.length
-          ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
-          planks(-38,-22,76,27)
-          text('HOLDER',0,-8,12,cream,ink)
-        })
+      const staff=[...q.workers,q.cashier].filter(Boolean)
+      function drawWorker(a){
+        const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
+        at(a.x,a.y,()=>person(a,look),.92)
       }
-      if(q.cashier)at(q.cashier.x,q.cashier.y,()=>person(q.cashier,{skin:2,shirts:1,hair:1,hats:1}),.92)
+      const rear=a=>a.y<=m.stand.y+16
+      for(const a of staff)if(rear(a))drawWorker(a)
+      if(behind===q)farmer()
+      at(m.stand.x,m.stand.y,()=>{
+        if(behind===q&&p.y>m.stand.y-165&&Math.abs(p.x-m.stand.x)<135)c.globalAlpha=.62
+        stand(q)
+      })
+      at(m.holder.x,m.holder.y,()=>{
+        // A dedicated timber loading platform stays visible before the first hire.
+        box(-57,-56,114,92,11,'#966435',ink,3)
+        for(let i=0;i<5;i++)planks(-54,-54+i*17,108,18)
+        for(const side of [-1,1])planks(side*49-6,-65,12,95)
+        const ids=Object.keys(q.holder)
+        shadow(37,10)
+        box(-36,-43,72,51,7,wood,ink,3)
+        const spacing=72/ids.length
+        ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
+        planks(-38,-22,76,27)
+        text('HOLDER',0,-8,12,cream,ink)
+      })
       at(m.till.x,m.till.y,()=>{
         box(-33,-29,66,51,12,'#976038',ink,3)
         box(-31,-31,62,45,10,'#ffcb63',ink,2)
@@ -414,7 +460,7 @@ function artwork(canvas){
           fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
         })
       }
-      for(const a of q.workers)at(a.x,a.y,()=>person(a,{skin:1,shirts:3,hair:2,hats:1}),.92)
+      for(const a of staff)if(!rear(a))drawWorker(a)
     }
     if(!behind)farmer()
     if(s.funding&&!s.funding.done){

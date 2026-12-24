@@ -6,7 +6,7 @@ function browser(w,h){
   const elements={},noop=()=>{},context=new Proxy({},{
     get(obj,key){return obj[key]??noop}
   })
-  const node=()=>({getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const node=()=>({showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
   let frame,clock=0
   const sandbox=vm.createContext({
     innerWidth:w,innerHeight:h,devicePixelRatio:2,
@@ -67,4 +67,17 @@ test('phone camera zooms out for the lock and returns to the same player',()=>{
   assert.equal(read('cam.x'),p.x)
   assert.equal(p.x,1006)
   assert.equal(p.y,388)
+})
+test('reset pauses play, respects cancellation and replaces the saved farm on confirmation',()=>{
+  const {read,tick,sandbox}=browser(390,844)
+  let stored
+  sandbox.localStorage.setItem=(key,value)=>{stored=JSON.parse(value)}
+  read("s.money=83;s.count=3;s.sales=51;s.look.cut=4;s.paid.basket=19;s.player.bag.push('egg');$('reset').onclick()")
+  tick()
+  read("$('cancelReset').onclick()")
+  assert.equal(read('s.money'),83)
+  read("$('reset').onclick();$('confirmReset').onclick()")
+  assert.deepEqual(stored,JSON.parse(read('JSON.stringify(Market.snapshot(Market.create()))')))
+  tick()
+  assert.equal(read('s.money'),0)
 })
