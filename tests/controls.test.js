@@ -2,18 +2,25 @@
 const {test}=require('node:test')
 const assert=require('node:assert/strict')
 const fs=require('node:fs'),vm=require('node:vm')
-function browser(w,h){
+function browser(w,h,save=null){
   const elements={},noop=()=>{},context=new Proxy({},{
     get(obj,key){return obj[key]??noop}
   })
-  const node=()=>({getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const node=()=>({children:[],append(el){this.children.push(el)},setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const surfaces=[]
   let frame,clock=0
   const sandbox=vm.createContext({
     innerWidth:w,innerHeight:h,devicePixelRatio:2,
     performance:{now:()=>clock},requestAnimationFrame:f=>frame=f,setInterval:noop,
     addEventListener:noop,matchMedia:()=>({matches:w<500}),
-    localStorage:{getItem:()=>null,setItem:noop},
-    document:{createElement:node,addEventListener:noop,getElementById:id=>elements[id]??=node()}
+    localStorage:{getItem:()=>JSON.stringify(save),setItem:noop},
+    document:{createElement:tag=>{const el=node();if(tag==="canvas"){
+      el.fills=0
+      const ctx=Object.create(context)
+      ctx.fill=()=>el.fills++
+      el.getContext=()=>ctx
+      surfaces.push(el)
+    }return el},addEventListener:noop,getElementById:id=>elements[id]??=node()}
   })
   sandbox.window=sandbox
   for(const [,file] of fs.readFileSync('index.html','utf8').matchAll(/script src="([^"]+)"/g)){
@@ -21,7 +28,7 @@ function browser(w,h){
   }
   const tick=()=>frame(clock+=50)
   tick()
-  return {sandbox,read:code=>vm.runInContext(code,sandbox),world:elements.world,p:vm.runInContext('s.player',sandbox),tick}
+  return {sandbox,surfaces,read:code=>vm.runInContext(code,sandbox),world:elements.world,p:vm.runInContext('s.player',sandbox),tick}
 }
 test('mouse steers immediately, redirects on hold and stops on release',()=>{
   const {world,p,tick}=browser(1440,900),x=p.x
@@ -67,4 +74,83 @@ test('phone camera zooms out for the lock and returns to the same player',()=>{
   assert.equal(read('cam.x'),p.x)
   assert.equal(p.x,1006)
   assert.equal(p.y,388)
+})
+test('reset pauses play, respects cancellation and replaces the saved farm on confirmation',()=>{
+  const {read,tick,sandbox}=browser(390,844)
+  let stored
+  sandbox.localStorage.setItem=(key,value)=>{stored=JSON.parse(value)}
+  read("s.money=83;s.count=3;s.sales=51;s.look.cut=4;s.paid.basket=19;s.player.bag.push('egg');$('reset').onclick()")
+  tick()
+  read("$('cancelReset').onclick()")
+  assert.equal(read('s.money'),83)
+  read("$('reset').onclick();$('confirmReset').onclick()")
+  assert.deepEqual(stored,JSON.parse(read('JSON.stringify(Market.snapshot(Market.create()))')))
+  tick()
+  assert.equal(read('s.money'),0)
+})
+test('all terrain and previews exist before travel and unlocks allocate no new canvases',()=>{
+  const {read,tick,surfaces}=browser(390,844)
+  const maps=read('lands.length')
+  const {width,height}=read('Grove.bounds')
+  const landscapes=surfaces.filter(c=>c.width>=width&&c.height>=height)
+  assert.equal(landscapes.length,1)
+  assert.ok(landscapes[0].width*landscapes[0].height<=12.01e6)
+  assert.equal(surfaces.filter(c=>c.width===1100).length,maps-1)
+  const initial=surfaces.length
+  read("s.money=100;Object.assign(s.player,{x:1006,y:388})")
+  tick()
+  const start=read('cam.x')
+  for(let i=0;i<180;i++)tick()
+  assert.equal(read('s.count'),2)
+  assert.equal(read('cam.x'),start)
+  assert.equal(surfaces.length,initial)
+})
+test('overview fits all plots on desktop and phone, pauses movement and returns to play',()=>{
+  for(const [w,h] of [[390,844],[1280,800]]){
+    const {read,tick,sandbox,world}=browser(w,h)
+    const time=read('s.time')
+    read("$('map').onclick()")
+    world.onpointerdown({button:0,pointerId:1,clientX:50,clientY:150})
+    tick()
+    assert.equal(read('pointer'),null)
+    assert.equal(read('s.time'),time)
+    assert.ok(read('Grove.bounds.width*cam.z')<=w)
+    assert.ok(read('Grove.bounds.height*cam.z')<=h-180)
+    sandbox.onkeydown({key:'Escape'})
+    tick()
+    assert.ok(read('s.time')>time)
+  }
+})
+
+test('reset after loading a stocked farm reuses pristine locked previews',()=>{
+  const fresh=browser(390,844)
+  const save=JSON.parse(fresh.read(`s.count=4
+    for(const q of s.markets)for(const id of q.m.products)q.stock[id]=12
+    JSON.stringify(Market.snapshot(s))`))
+  const loaded=browser(390,844,save)
+  assert.equal(loaded.read('s.count'),4)
+  loaded.read("$('reset').onclick();$('confirmReset').onclick();$('map').onclick()")
+  assert.equal(loaded.read('s.count'),1)
+  const previews=b=>b.surfaces.filter(c=>c.width===1100).map(c=>c.fills)
+  assert.equal(previews(fresh).length,3)
+  assert.deepEqual(previews(loaded),previews(fresh))
+})
+
+test('basket HUD groups restored products and tracks changes even with the same total',()=>{
+  const {read,tick,p}=browser(390,844,{count:4,bag:['tomato','carrot','cake','carrot']})
+  const contents=()=>read("$('contents').children.filter(el=>!el.hidden).map(el=>el.textContent).join(', ')")
+  assert.equal(read("$('load').textContent"),'4 items')
+  assert.equal(contents(),'🥕 2, 🍅 1, 🍰 1')
+  p.bag[0]='cake'
+  tick()
+  assert.equal(contents(),'🥕 2, 🍰 2')
+  p.bag.splice(1)
+  tick()
+  assert.equal(read("$('load').textContent"),'1 item')
+  assert.equal(contents(),'🍰 1')
+  p.bag.length=0
+  tick()
+  assert.equal(contents(),'')
+  assert.equal(read("$('contents').hidden"),true)
+  assert.equal(read("$('load').textContent"),'0 items')
 })

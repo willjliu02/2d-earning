@@ -29,10 +29,18 @@ function artwork(canvas){
   }
   function shadow(w,h){oval(3,1,w,h,'#334e3c44')}
   function coin(x,y,r=12){
-    oval(x,y+2,r,r,'#ce741b',ink)
-    oval(x,y,r,r,'#ffda37','#bb6712')
-    oval(x,y,r*.68,r*.68,'#ffb717','#fff698',1.6)
-    text('★',x,y,r*1.2,'#fff5a5')
+    // Scale the whole emblem, including the rim and star, for every surface.
+    at(x,y,()=>{
+      oval(0,2,12,12,'#ce741b',ink)
+      oval(0,0,12,12,'#ffda37','#bb6712')
+      oval(0,0,8.3,8.3,'#ffad14','#fff698',1.6)
+      c.beginPath()
+      for(let i=0;i<10;i++){
+        const angle=i*Math.PI/5,radius=i%2?3.4:7.5
+        c.lineTo(Math.sin(angle)*radius,-Math.cos(angle)*radius)
+      }
+      paint('#fff9c0')
+    },r/12)
   }
   function leaf(x,y,a,k=1){
     oval(x,y,5*k,11*k,'#55bf42','#246737',1.6,a)
@@ -94,7 +102,52 @@ function artwork(canvas){
       if(player)box(i*9-2,-35,5,19,2,'#ffe699')
     }
     if(player)box(-12,-25,24,12,3,'#244e78',ink)
-    if(look.avatar===1){
+    const cut=style.cut[look.avatar??0][look.cut??0]
+    if(cut==='Bob'){
+      box(-28,-70,56,44,16,locks,ink,2.5)
+      for(const side of [-1,1])oval(23*side,-40,7,15,locks,ink,2,-side*.2)
+    }else if(cut==='Curls'){
+      for(let i=0;i<10;i++){
+        const theta=Math.PI*i/9
+        oval(26*Math.cos(theta),-49-26*Math.sin(theta),10,11,locks,ink,2)
+      }
+    }else if(cut==='Ponytail'){
+      oval(-28,-54,8,9,shirt,ink)
+      oval(-35,-39+step*3,10,20,locks,ink,2,.32)
+      line([-38,-48,-41,-38],'#ffffff44',3)
+    }else if(cut==='Braids'){
+      for(const side of [-1,1]){
+        for(let i=0;i<5;i++)oval(side*(26+i%2*3),-52+i*7,7-i*.45,7,locks,ink,1.5,side*.5)
+        box(side*26-6,-22,12,6,3,shirt,ink,1.5)
+      }
+    }else if(cut==='Locs'){
+      for(const side of [-1,1])for(let i=0;i<3;i++){
+        const x=side*(19+i*5)
+        box(x-4,-64+i*3,8,34-i*5,4,locks,ink,1.6)
+        if(i===1)box(x-4,-43,8,4,1,light,ink,1)
+      }
+    }else if(cut==='Mullet'){
+      for(let i=0;i<4;i++)oval(-25+i*6,-40,7,20-i*2,locks,ink,1.8,.42)
+      oval(-22,-44,10,14,locks)
+    }else if(cut==='Long waves'){
+      for(const side of [-1,1]){
+        for(let i=0;i<3;i++)oval(side*(21+i*2),-50+i*12,10,14,locks,ink,1.8,side*(i%2?.5:-.45))
+        line([side*24,-51,side*27,-44,side*23,-35,side*28,-28],locks,8)
+        line([side*26,-42,side*24,-36,side*27,-31],'#ffffff44',2)
+      }
+    }else if(cut==='Ringlets'){
+      for(const side of [-1,1])for(let i=0;i<6;i++){
+        const x=side*(25+i%2*5),y=-62+i*8
+        oval(x,y,10-i*.6,9,locks,ink,1.7)
+        oval(x-2,y-3,3,1.6,'#ffffff44')
+      }
+    }else if(cut==='Space buns'){
+      for(const side of [-1,1]){
+        oval(side*29,-62,13,14,locks,ink,2.2)
+        oval(side*30,-62,8,9,null,'#ffffff44',2)
+        oval(side*21,-55,4,6,shirt,ink,1.5)
+      }
+    }else if(cut==='Pigtails'){
       for(const side of [-1,1]){
         oval(side*22,-42,9,21,locks,ink,2,side*-.22)
         oval(side*23,-33,7,3,shirt,ink,1)
@@ -106,10 +159,36 @@ function artwork(canvas){
     box(-19,-65,42,35,15,skinTone,ink,2.4)
     for(const i of [-1,1]){
       oval(i*10+4,-48,2.6,4,ink)
+      if(look.avatar===1)line([i*10+4,-50,i*14+4,-52],ink,1.7)
       oval(i*13+3,-42,4,2,'#e8735877')
     }
     line([1,-40,4,-38,7,-40],ink,1.8)
-    for(let i=-2;i<=2;i++)oval(i*9,-65+Math.abs(i)*2,7,7,locks)
+    if(cut==='Center part'||cut==='Long waves'){
+      for(const side of [-1,1]){
+        oval(side*13,-63,15,8,locks,ink,1.5,side*.61)
+        line([side*5,-68,side*15,-64,side*20,-59],'#ffffff44',2)
+      }
+    }else if(cut==='Locs'){
+      for(let i=-2;i<=2;i++)box(i*8-4,-73,8,17-Math.abs(i)*2,4,locks,ink,1.3)
+    }else if(cut==='Mullet'){
+      for(let i=-2;i<=2;i++)oval(i*8,-67+i,8,12,locks,null,0,.65)
+    }else if(cut==='Side sweep'||cut==='Ponytail'){
+      oval(-6,-64,20,8,locks,null,0,-.45)
+      oval(16,-65,11,6,locks,null,0,.69)
+      line([-18,-59,-10,-62,-4,-66],'#ffffff44',2)
+    }else if(cut==='Bob'){
+      box(-22,-70,44,14,5,locks)
+      for(const x of [-10,0,10])line([x,-61,x-1,-56],ink,1.4)
+    }else if(cut==='Spikes'){
+      for(let i=-2;i<=2;i++){
+        const x=i*9
+        c.beginPath();c.moveTo(x-7,-63);c.lineTo(x+3,-86+Math.abs(i)*4)
+        c.lineTo(x+7,-61);c.lineTo(x,-54);paint(locks,ink,1.5)
+      }
+      oval(0,-65,21,6,locks)
+    }else{
+      for(let i=-2;i<=2;i++)oval(i*9,-65+Math.abs(i)*2,7,cut==='Curls'?10:7,locks)
+    }
     if(hats[look.hats]==='Straw'){
       oval(0,-69,33,10,'#e69832',ink,2.5)
       oval(0,-72,32,8,'#ffdb69')
@@ -151,43 +230,130 @@ function artwork(canvas){
     line([x+5,y+4,x+w-5,y+4],light,3)
     for(const i of [x+7,x+w-7])oval(i,y+h/2,2,2,ink)
   }
-  function ground(m){
-    box(0,0,1100,720,0,['#90cf54','#a4d85f','#85cc70','#99cf48'][m.index%4])
-    const rand=i=>random(i+m.seed)
-    for(let i=0;i<1000;i++){
-      const x=rand(i)*1100,y=rand(i+2500)*800-30
-      oval(x,y,rand(i+100)*32+3,rand(i+111)*14+1,noise(x/90,y/90,m.seed)>.5?'#dcf97332':'#58ad4329')
+  const {left,top,width:span,height:depth}=Grove.bounds
+  const border=148,worldWidth=span+2*border,worldHeight=depth+2*border
+  let terrain,forest
+  const previews=new Map(),shadows=new Map()
+  function fence(x,end,y){
+    const n=Math.ceil((end-x)/86),w=(end-x)/n
+    for(let i=0;i<=n;i++){
+      if(i<n)for(const dy of [-22,-37])planks(x+i*w,y+dy,w+1,13)
+      planks(x+i*w-8,y-50,17,52)
+    }
+  }
+  function ground(){
+    // Paint the whole valley in world space, including trees whose crowns straddle plot edges.
+    c.translate(border-left,border-top)
+    const rand=i=>random(i+42)
+    const trees=[]
+    for(const m of Grove.lands){
+      box(m.x-1,m.y-1,Grove.width+2,Grove.height+2,0,'#94d359')
+      trees.push(...m.scenery)
+    }
+    for(let i=0;i<span*depth/760;i++){
+      const x=left+rand(i)*span,y=top+rand(i+2500)*depth
+      if(!Grove.locate(x,y,Grove.lands.length))continue
+      oval(x,y,rand(i+100)*32+3,rand(i+111)*14+1,noise(x/155,y/155,42)>.5?'#dcf97332':'#58ad4329')
       if(i%3===0)line([x-4,y-5,x,y,x+4,y-7],'#559e417d',2)
       if(i%12===0){
         for(let j=0;j<5;j++)oval(x+4*Math.cos(j*1.257),y+4*Math.sin(j*1.257),3,3,i%24?cream:'#ffdc47')
         oval(x,y,3,3,'#f69e23')
       }
     }
-    const paths=[[165,388,965,388],[550,166,550,578],[696,388,696,553,723,606,991,606],[311,247,311,484],
-      ...m.paths.map(p=>[550,388,p.x-m.x,p.y-m.y])]
-    for(const [color,w] of [['#8fc454',105],['#e7b669',95],['#ffda8d',88]]){
-      for(const p of paths)line(p,color,w)
+    // Stroke every road's edging before the sand so intersections have no end caps.
+    for(const [color,extra] of [['#80bd4e',13],['#e7b669',6],['#ffda8d',0]]){
+      for(const m of Grove.lands)at(m.x,m.y,()=>{
+        for(const road of m.roads)line(road.points,color,road.width+extra)
+      })
     }
-    for(let i=0;i<240;i++){
-      let x=rand(i)*1100,y=rand(i+430)*72+344
-      if(i%2){x=rand(i)*72+506;y=rand(i+450)*409+160}
-      oval(x,y,rand(i+901)*7+2,3,i%3?'#ecb76d90':'#ffeca0')
+    for(const m of Grove.lands)at(m.x,m.y,()=>{
+      let seed=m.seed
+      for(const {points:p,width} of m.roads)for(let i=2;i<p.length;i+=2){
+        const dx=p[i]-p[i-2],dy=p[i+1]-p[i-1],len=Math.hypot(dx,dy)
+        for(let j=0;j<len/10;j++){
+          const f=rand(seed++),d=(rand(seed++)-.5)*(width-18)/len
+          oval(p[i-2]+dx*f-d*dy,p[i-1]+dy*f+d*dx,rand(seed++)*5+2,2.6,j%3?'#ecb76d90':'#ffeca0')
+        }
+      }
+      // One rail per boundary, with an opening only where the path crosses.
+      if(!Grove.locate(m.x+550,m.y-1,Grove.lands.length)){
+        fence(102,412,131);fence(688,997,131)
+      }
+      const through=m.paths.some(p=>p.dy===1)
+      fence(95,through?475:1005,693)
+      if(through)fence(625,1005,693)
+    })
+    // Overlap the surrounding canopy with an irregular fringe instead of a rectangular crop.
+    for(let y=top-30;y<top+depth+136;y+=52)for(let x=left-86;x<left+span+112;x+=55){
+      const r=rand(x+y*23),px=x+r*20,py=y+rand(x-y*97)*23
+      if(!Grove.locate(px,py,Grove.lands.length)){
+        const below=Grove.locate(px,py-80,Grove.lands.length)
+        trees.push({x:px,y:py+(below?60:0),size:.85+.41*r})
+      }
     }
-    for(const y of [135,663])for(let x=118;x<970;x+=86){
-      if(x>=460&&x<638&&m.paths.some(p=>p.dy===(y===135?-1:1)))continue
-      planks(x,y-22,87,13);planks(x,y-37,87,13);planks(x-7,y-50,17,52)
-    }
-    for(const t of m.scenery)at(t.x-m.x,t.y-m.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
+    trees.sort((a,b)=>a.y-b.y)
+    for(const t of trees)at(t.x,t.y,()=>tree(t),t.size*(t.kind==='bush'?.62:1))
   }
-  const cache=new Map()
-  function landscape(m){
-    if(!cache.has(m.id)){
-      const layer=document.createElement('canvas'),prev=c
-      layer.width=2200;layer.height=1440
-      c=layer.getContext('2d');c.scale(2,2);c.lineCap='round';c.lineJoin='round'
-      ground(m);c=prev;cache.set(m.id,layer)
+  function woodland(){
+    // Wrap crowns across all four edges of the repeating outer forest.
+    for(let j=-1;j<=8;j++)for(let i=-1;i<=11;i++){
+      const k=(i+10)%10+((j+6)%6)*10,r=random(k+87)
+      const t={size:.84+r*.45}
+      at(i*61+random(k+567)*27,j*52+random(k+45)*22,()=>tree(t),t.size)
     }
-    c.drawImage(cache.get(m.id),0,0,1100,720)
+  }
+  function layer(scale,render,w=Grove.width,h=Grove.height){
+    const surface=document.createElement('canvas'),prev=c
+    surface.width=Math.round(w*scale)
+    surface.height=Math.round(h*scale)
+    c=surface.getContext('2d')
+    try{
+      c.scale(surface.width/w,surface.height/h)
+      c.lineCap=c.lineJoin='round'
+      render()
+    }finally{c=prev}
+    return surface
+  }
+  // A single low-resolution shadow covers the union of the remaining locked farms.
+  // Distance to that union keeps adjoining locked plots equally shaded at their seam.
+  function shadowMap(count){
+    const locked=Grove.lands.slice(count),w=Math.ceil(worldWidth/16),h=Math.ceil(worldHeight/16)
+    return layer(1,()=>{
+      c.fillStyle='#13312c'
+      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+        const x=left-border+(i+.5)*worldWidth/w,y=top-border+(j+.5)*worldHeight/h
+        let distance=Infinity
+        for(const m of locked){
+          const dx=Math.max(m.x-x,0,x-m.x-Grove.width)
+          const dy=Math.max(m.y-y,0,y-m.y-Grove.height)
+          distance=Math.min(distance,Math.hypot(dx,dy))
+        }
+        if(distance>=136)continue
+        const f=Math.min(1,(136-distance)/136)
+        c.globalAlpha=.39*f*f*(3-2*f)
+        c.fillRect(i,j,1,1)
+      }
+    },w,h)
+  }
+  function prepare(s,dpr){
+    // Keep a lid on backing pixels as more plots are added. Previews also serve resets.
+    const pixels=worldWidth*worldHeight
+    const scale=Math.min(dpr,Math.sqrt(12e6/pixels),4096/worldWidth,4096/worldHeight)
+    terrain=layer(scale,ground,worldWidth,worldHeight)
+    forest=layer(1,woodland,610,312)
+    const previewScale=Math.min(1,scale)
+    // A restored game can have upgraded farms. Locked previews must also suit a fresh reset.
+    const initial=s.count>1?Market.create():s
+    for(const q of initial.markets){
+      const {m}=q
+      if(!m.index)continue
+      shadows.set(m.index,shadowMap(m.index))
+      previews.set(m.id,layer(previewScale,()=>{
+        c.translate(-m.x,-m.y)
+        drawPlot(initial,q,null,null,true)
+      }))
+    }
+    tops.clear()
   }
   function animal(hen,phase){
     const coat=hen?'#fff6d8':'#fffdf5'
@@ -302,7 +468,7 @@ function artwork(canvas){
   }
   function gate(m,t){
     const g=m.gate
-    const open=Math.max(0,Math.min(1,(t-1.65)/.58))
+    const open=Math.max(0,Math.min(1,(t-fadeStart)/.58))
     at(g.x+g.dx*68,g.y+g.dy*68,()=>{
       for(const side of [-1,1]){
         const d=side*(34+open*63)
@@ -322,7 +488,7 @@ function artwork(canvas){
     planks(-109,-12,218,16)
     box(36,-72,57,35,6,'#42656a',ink,3)
     box(42,-83,44,24,4,'#214044',ink)
-    text('$$',64,-70,15,'#abff87')
+    coin(64,-72,8)
     for(let i=0;i<5;i++)box(42+9*i,-52,6,5,1,cream)
     for(let i=0;i<9;i++){
       const color=i%2?cream:red,x=i*28-126
@@ -340,6 +506,85 @@ function artwork(canvas){
     planks(-66,-28,132,38)
     text(q.m.recipe?'GROCERY':'MARKET',0,-9,21,cream,'#8e4625')
   }
+  function drawPlot(s,q,behind,farmer,preview){
+    const {m}=q
+    for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),preview?0:s.time))
+    if(!preview)for(const u of Market.pads(s,q))pad(s,u)
+    if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
+    const staff=preview?[]:[...q.workers,q.cashier].filter(Boolean)
+    function drawWorker(a){
+      const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
+      at(a.x,a.y,()=>person(a,look),.92)
+    }
+    const rear=a=>a.y<=m.stand.y+16
+    for(const a of staff)if(rear(a))drawWorker(a)
+    if(behind===q)farmer()
+    // Draw opaque stall pieces over the farmer, leaving the open gaps visible.
+    at(m.stand.x,m.stand.y,()=>stand(q))
+    at(m.holder.x,m.holder.y,()=>{
+      // A dedicated timber loading platform stays visible before the first hire.
+      box(-57,-56,114,92,11,'#966435',ink,3)
+      for(let i=0;i<5;i++)planks(-54,-54+i*17,108,18)
+      for(const side of [-1,1])planks(side*49-6,-65,12,95)
+      const ids=Object.keys(q.holder)
+      shadow(37,10)
+      box(-36,-43,72,51,7,wood,ink,3)
+      const spacing=72/ids.length
+      ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
+      planks(-38,-22,76,27)
+      text('HOLDER',0,-8,12,cream,ink)
+    })
+    at(m.till.x,m.till.y,()=>{
+      box(-33,-29,66,51,12,'#976038',ink,3)
+      box(-31,-31,62,45,10,'#ffcb63',ink,2)
+      const n=Math.min(34,q.cash)
+      for(let i=0;i<n;i++){
+        oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
+        oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
+      }
+      coin(0,-10-n*5,15)
+      if(n)text(q.cash,0,-40-n*5,21,cream,ink)
+    })
+    if(preview)return
+    for(const a of [...q.line,...q.leaving]){
+      at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
+      if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
+        box(-30,-20,65,40,14,'white',ink,2.5)
+        fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
+      })
+    }
+    for(const a of staff)if(!rear(a))drawWorker(a)
+  }
+  const fadeStart=1.65
+  function shadeWorld(s){
+    const fade=s.reveal?Math.min(1,Math.max(0,(s.reveal.t-fadeStart)/.6)):1
+    function cover(count,opacity){
+      if(!shadows.has(count)||opacity<=0)return
+      c.globalAlpha=opacity
+      c.drawImage(shadows.get(count),left-border,top-border,worldWidth,worldHeight)
+    }
+    cover(s.count-1,1-fade)
+    cover(s.count,fade)
+    c.globalAlpha=1
+  }
+  function lockLabel(m,t,cam){
+    if(t>=2.25)return
+    const fade=1-Math.max(0,(t-fadeStart)/.6)
+    if(!cam.overview)at(m.x+550,m.y+360,()=>{
+      text(t<1.22?'🔒':'🔓',0,-46,82)
+      text(m.name,0,34,44,cream,ink)
+    },fade)
+  }
+  function mapSign(m,locked,z){
+    const size=Math.min(62,Math.max(34,13/z))
+    at(m.x+550,m.y+97,()=>{
+      const half=m.name.length*11+(locked?44:21)
+      box(-half,-29,half*2,62,22,'#5d3d2d',ink,4)
+      box(-half+3,-29,half*2-6,55,19,locked?'#425849':'#32734b','#ffe5a0',3)
+      if(locked)text('🔒',29-half,-1,31)
+      text(m.name,locked?17:0,-1,34,cream)
+    },size/34)
+  }
   function draw(s,cam){
     tops.clear()
     const {z,x,y,w,h,dpr}=cam
@@ -348,22 +593,17 @@ function artwork(canvas){
     c.fillStyle='#90cf54';c.fillRect(0,0,w,h)
     c.save();c.translate(w/2-x*z,h/2-y*z);c.scale(z,z)
     const p=s.player
-    const visible=s.markets.slice(0,s.count).filter(({m})=>Math.abs(m.x+550-x)<550+w/z/2&&Math.abs(m.y+360-y)<360+h/z/2)
-    // A repeating forest covers unused cells, including corners of the two-dimensional grid.
-    if(!cache.has('forest')){
-      const layer=document.createElement('canvas'),prev=c
-      layer.width=390;layer.height=360;c=layer.getContext('2d')
-      for(let j=0;j<9;j++)for(let i=-1;i<7;i++){
-        const r=random(i+j*57)
-        at(i*65,j*60+r*20,()=>tree({size:r+.5}),.9+.3*r)
-      }
-      c=prev;cache.set('forest',layer)
+    const visible=s.markets.filter(({m})=>Math.abs(m.x+Grove.width/2-x)<(Grove.width+w/z)/2&&
+      Math.abs(m.y+Grove.height/2-y)<(Grove.height+h/z)/2)
+    for(let i=Math.floor((x-w/(2*z))/610);i*610<x+w/(2*z);i++)
+      for(let j=Math.floor((y-h/(2*z))/312);j*312<y+h/(2*z);j++)
+        c.drawImage(forest,i*610,j*312,610,312)
+    c.drawImage(terrain,left-border,top-border,worldWidth,worldHeight)
+    const preview=m=>m.index>=s.count||(m.index===s.reveal?.index&&s.reveal.t<fadeStart)
+    for(const {m} of visible){
+      if(preview(m))c.drawImage(previews.get(m.id),m.x,m.y,Grove.width,Grove.height)
     }
-    for(let i=Math.floor((x-w/(2*z))/390);i*390<x+w/(2*z);i++)
-      for(let j=Math.floor((y-h/(2*z))/360);j*360<y+h/(2*z);j++)
-        c.drawImage(cache.get('forest'),i*390,j*360)
-    for(const {m} of visible)at(m.x,m.y,()=>landscape(m))
-    const behind=visible.some(({m})=>Math.abs(p.x-m.stand.x)<151&&p.y<m.stand.y&&p.y>=m.y)
+    const behind=visible.find(({m})=>Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
     function farmer(){
       at(p.x,p.y,()=>person(p,s.look,true),1.12)
@@ -371,64 +611,30 @@ function artwork(canvas){
         oval(wallet.x,p.y-16-i*4,13,6,'#eba627','#a66716',1.5)
         oval(wallet.x,p.y-18-i*4,12,5,'#ffde36','#fff09a',1)
       }
+      if(wallet.n)coin(wallet.x,p.y-16-wallet.n*4,11)
       if(!p.bag.length)at(p.x,p.y-118+4*Math.sin(s.time*4),()=>{
         line([-9,-7,0,1,9,-7],ink,10);line([-9,-7,0,1,9,-7],'#fff353',6)
       })
     }
     for(const q of visible){
       const {m}=q
-      for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),s.time))
-      for(const u of Market.pads(s,q))pad(s,u)
-      if(m.gate&&m.index===s.count-1)gate(m,0)
+      if(!preview(m))drawPlot(s,q,behind,farmer,false)
+    }
+    shadeWorld(s)
+    for(const {m} of visible){
+      const locked=m.index>=s.count
+      if(locked||s.reveal?.index===m.index)lockLabel(m,locked?0:s.reveal.t,cam)
+      if(m.gate&&m.index>=s.count-1)gate(m,0)
       if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
-      if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
-      if(behind&&Market.current(s)===q)farmer()
-      at(m.stand.x,m.stand.y,()=>stand(q))
-      if(q.workers.length||q.cashier||Object.values(q.holder).some(Boolean)){
-        at(m.holder.x,m.holder.y,()=>{
-          const ids=Object.keys(q.holder)
-          shadow(37,10)
-          box(-36,-43,72,51,7,wood,ink,3)
-          const spacing=72/ids.length
-          ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
-          planks(-38,-22,76,27)
-          text('HOLDER',0,-8,12,cream,ink)
-        })
-      }
-      if(q.cashier)at(q.cashier.x,q.cashier.y,()=>person(q.cashier,{skin:2,shirts:1,hair:1,hats:1}),.92)
-      at(m.till.x,m.till.y,()=>{
-        box(-33,-29,66,51,12,'#976038',ink,3)
-        box(-31,-31,62,45,10,'#ffcb63',ink,2)
-        text('$',0,-8,25,wood)
-        const n=Math.min(34,q.cash)
-        for(let i=0;i<n;i++){
-          oval(0,-5-i*5,19,8,'#f3a522','#ad5e0f',2)
-          oval(0,-8-i*5,18,7,'#ffe64c','#fff693',1)
-        }
-        if(n)text(q.cash,0,-28-n*5,21,cream,ink)
-      })
-      for(const a of [...q.line,...q.leaving]){
-        at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
-        if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
-          box(-30,-20,65,40,14,'white',ink,2.5)
-          fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
-        })
-      }
-      for(const a of q.workers)at(a.x,a.y,()=>person(a,{skin:1,shirts:3,hair:2,hats:1}),.92)
     }
     if(!behind)farmer()
+    if(cam.overview){
+      for(const {m} of visible)mapSign(m,m.index>=s.count,z)
+      oval(p.x,p.y,6/z,6/z,'#318cd9',cream,2/z)
+    }
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
       if(u)text(u.name+' · '+(u.cost-(s.paid[u.key]||0)),p.x,p.y<200? p.y+50:p.y-154,18,cream,ink)
-    }
-    if(s.reveal&&s.reveal.t<2.25){
-      const m=Grove.lands[s.reveal.index],t=s.reveal.t
-      const fade=1-Math.max(0,(t-1.65)/.6)
-      box(m.x,m.y,1100,720,0,'rgba(21,44,32,'+(.58*fade)+')')
-      at(m.x+550,m.y+360,()=>{
-        text(t<1.22?'🔒':'🔓',0,-54,100)
-        text(m.name,0,41,54,cream,ink)
-      },fade)
     }
     for(const e of s.events){
       if(e.id==='upgrade'){text('✓ '+e.label,e.x,e.y-95*e.t,21,cream,ink);continue}
@@ -451,5 +657,5 @@ function artwork(canvas){
     const dx=touch.x-touch.ox,dy=touch.y-touch.oy,k=Math.min(1,40/Math.hypot(dx,dy))
     oval(touch.ox+dx*k,touch.oy+dy*k,18,18,'#ffffffca',ink)
   }
-  return {draw,portrait,joystick}
+  return {prepare,draw,portrait,joystick,coin}
 }

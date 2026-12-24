@@ -4,11 +4,13 @@ const Market = (() => {
   const actor=(x,y)=>({x,y,bag:[],step:0,face:1,timer:0})
   const number=(n,max=1e12)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.floor(n))):0
   const current=s=>s.markets[locate(s.player.x,s.player.y,s.count).index]
-  const capacity=s=>10+4*s.levels.basket
+  const startingCapacity=10
+  const capacity=s=>startingCapacity+4*s.levels.basket
   const carried=(a,id)=>a.bag.filter(v=>v===id).length
   const level=(s,m,id)=>s.levels[m.id+'-'+id]
   const columns=(s,m)=>4+level(s,m,'garden')
   const pickupRadius=50
+  const growthRate=1.10
   // One site per collectible, in column order so expansion preserves depleted slots.
   function sitesFor(b,cols,remaining,flags){
     const source=items[b.id].source
@@ -42,7 +44,8 @@ const Market = (() => {
   function create(save={}){
     save=save||{}
     const player=actor(547,390),levels={},look={}
-    for(const key of ['avatar','skin','shirts','hats','hair'])look[key]=number(save.look?.[key],style[key].length-1)
+    for(const key of ['avatar','skin','shirts','hats','hair','cut'])look[key]=number(save.look?.[key],style[key].length-1)
+    look.cut=number(save.look?.cut,style.cut[look.avatar].length-1)
     const s={player,levels,look,count:Math.max(1,number(save.count,lands.length)),paid:{},
       money:number(save.money),earned:number(save.earned),sales:number(save.sales),markets:[],events:[],time:0}
     for(const id of Object.keys(items))levels[id]=number(save.levels?.[id],4)
@@ -101,6 +104,7 @@ const Market = (() => {
     while(q.workers.length<level(s,q.m,'helper'))q.workers.push(actor(q.m.x+560,q.m.y+408))
   }
   function pads(s,q){
+    if(q.m.index>=s.count)return []
     const {m}=q,list=[]
     for(const u of upgrades){
       const key=u.local?m.id+'-'+u.id:u.id,n=s.levels[key]
@@ -216,10 +220,10 @@ const Market = (() => {
     const {m}=q
     for(const id of m.crops){
       if(q.ready[id]>=columns(s,m)*3)continue
-      q.growth[id]+=dt*(1+.45*s.levels[id]+.4*level(s,m,'garden'))
+      q.growth[id]+=dt*growthRate*(1+.45*s.levels[id]+.4*level(s,m,'garden'))
       if(q.growth[id]>=items[id].seconds){
         q.sites[id].find(site=>!site.ready).ready=true
-        q.ready[id]++;q.growth[id]=0
+        q.ready[id]++;q.growth[id]-=items[id].seconds
       }
     }
     if(!m.recipe)return
@@ -233,16 +237,17 @@ const Market = (() => {
       if(!q.baking)q.output++
     }
   }
-  // Both jobs use the aisle at the bottom-left corner of the stall.
+  // Stalls can be crossed. Route around the solid bakery via its front-left corner.
   function arrive(w,m,dest,dt){
-    const corner={x:m.x+565,y:m.y+400}
-    const inbound=w.x>m.x+580&&dest.y<m.y+381
-    const bakeryTurn=m.baker&&((dest.x>m.x+835&&w.y<m.y+567)||(w.x>m.x+835&&dest.y<m.y+567))
-    const outbound=w.y<m.y+381&&dest.x>m.x+580
+    const entering=dest.y>m.y+560&&dest.x>m.x+835
+    const leaving=w.y>m.y+560&&w.x>m.x+835
     let waypoint=dest
-    if(inbound)waypoint=corner
-    if(bakeryTurn)waypoint={x:m.x+810,y:m.y+578}
-    if(outbound)waypoint=corner
+    if(m.baker&&entering&&!leaving){
+      if(w.y<m.y+435&&w.x>m.x+820)waypoint={x:m.x+810,y:m.y+408}
+      else if(w.y<m.y+567)waypoint={x:m.x+810,y:m.y+578}
+    }else if(m.baker&&dest.y<m.y+435&&w.y>m.y+435){
+      waypoint=leaving?{x:m.x+810,y:m.y+578}:{x:m.x+810,y:m.y+410}
+    }
     approach(w,waypoint,dt*154)
     w.timer-=dt
     return dist(w,dest)<2&&w.timer<=0
@@ -291,31 +296,21 @@ const Market = (() => {
   function restock(s,q,dt){
     const {m,cashier:w,holder}=q
     if(!w)return
-    const id=w.bag[0]
-    if(id){
-      // Carry a matching ingredient pair on a single bakery trip.
-      const sell=m.products.includes(id)
-      if(!sell&&w.bag.length===1&&dist(w,m.holder)<=pickupRadius){
-        const other=m.crops.find(key=>key!==id&&holder[key])
-        if(other){
-          w.timer-=dt
-          if(w.timer<=0)take(s,w,m.holder,holder,other)
-          return
-        }
-      }
-      const dest=sell?{x:m.x+626,y:m.y+396}:{x:m.x+930,y:m.y+578}
-      if(arrive(w,m,dest,dt))unload(s,w,sell?m.stand:m.baker,sell?q.stock:q.inputs)
-      return
-    }
+    // Load a single destination per trip. Player basket upgrades do not affect staff.
     const order=q.line[0]?.id
-    const waiting=Object.keys(holder).filter(key=>holder[key])
-    const supply=m.recipe?q.inputs:q.stock
-    const next=holder[order]?order:waiting.sort((a,b)=>supply[a]-supply[b])[0]
-    if(!next){
-      arrive(w,m,{x:m.x+626,y:m.y+396},dt)
+    const sell=w.bag.length?m.products.includes(w.bag[0]):m.products.some(id=>holder[id])
+    const store=sell?q.stock:q.inputs
+    const available=Object.keys(store).filter(id=>holder[id]&&carried(w,id)<startingCapacity)
+    const supply=id=>store[id]+carried(w,id)
+    const next=available.includes(order)&&supply(order)<q.line[0].qty?order:
+      available.sort((a,b)=>supply(a)-supply(b))[0]
+    if(next&&(!w.bag.length||dist(w,m.holder)<=pickupRadius)){
+      const pickup={x:m.holder.x+24,y:m.holder.y+39}
+      if(arrive(w,m,pickup,dt))take(s,w,m.holder,holder,next)
       return
     }
-    if(arrive(w,m,{x:m.holder.x+24,y:m.holder.y+39},dt))take(s,w,m.holder,holder,next)
+    const dest=sell||!w.bag.length?{x:m.x+626,y:m.y+396}:{x:m.x+930,y:m.y+578}
+    if(arrive(w,m,dest,dt)&&w.bag.length)unload(s,w,sell?m.stand:m.baker,store)
   }
   function trade(s,q,dt){
     const {m}=q,opening=s.reveal?.index===m.index
@@ -326,7 +321,7 @@ const Market = (() => {
     q.cool-=dt
     if(c&&q.cool<=0&&dist(c,m.queue[0])<2&&q.stock[c.id]>=c.qty){
       q.stock[c.id]-=c.qty
-      const amount=c.qty*price(s,c.id)+Math.floor(s.sales/5)
+      const amount=c.qty*price(s,c.id)+Math.min(3,Math.floor(s.sales/10))
       q.cash+=amount;s.sales++
       fly(s,c.id,m.stand,c);fly(s,'cash',c,m.till,'+'+amount)
       q.leaving.push(q.line.shift());spawn(q);q.cool=1.4
