@@ -180,9 +180,27 @@ test('pickers walk within range of each source before harvesting',()=>{
       if(w.bag.length<=before[j])return
       const id=w.bag.at(-1),event=s.events.find(e=>e.id===id&&e.t===0&&e.toX===w.x)
       assert.ok(event)
-      assert.ok(M.dist(w,{x:event.x,y:event.y+38})<=M.pickupRadius)
+      assert.ok(M.dist(w,event.from)<=M.pickupRadius)
       seen.add(id)
     })
   }
   assert.deepEqual(seen,new Set(G.lands.flatMap(m=>m.crops)))
+})
+test('egg pickup uses individual pen positions and milk comes directly from each cow',()=>{
+  const s=M.create({count:3}),q=s.markets[2]
+  const eggs=q.sites.egg,milk=q.sites.milk
+  assert.equal(new Set(eggs.map(e=>[e.x,e.y].join())).size,eggs.length)
+  place(s,eggs[0]);run(s,1/60)
+  assert.equal(eggs[0].ready,false)
+  assert.equal(s.events[0].y,eggs[0].y)
+  assert.equal(eggs.at(-1).ready,true)
+  const cow=milk[0]
+  place(s,{x:cow.x-M.pickupRadius-1,y:cow.y});run(s,.6)
+  assert.equal(M.carried(s.player,'milk'),0)
+  place(s,cow);run(s,.6)
+  assert.equal(M.carried(s.player,'milk'),3)
+  assert.ok(milk.slice(0,3).every(site=>!site.ready))
+  assert.ok(milk.slice(3).every(site=>site.ready))
+  run(s,4)
+  assert.ok(eggs[0].ready)
 })

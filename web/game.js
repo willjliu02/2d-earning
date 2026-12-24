@@ -12,12 +12,21 @@ const Market = (() => {
   // One site per collectible, in column order so expansion preserves depleted slots.
   function sitesFor(b,cols,remaining,flags){
     const source=items[b.id].source
-    const pasture=['cow','hen','tree'].includes(source)
-    return Array.from({length:cols*3},(_,i)=>({
-      id:b.id,x:b.x+(Math.floor(i/3)-(cols-1)/2)*56,
-      y:b.y+(pasture?(source==='tree'?-5:25):i%3*42-39),
-      ready:Array.isArray(flags)&&typeof flags[i]==='boolean'?flags[i]:i<remaining
-    }))
+    return Array.from({length:cols*3},(_,i)=>{
+      const col=Math.floor(i/3),row=i%3
+      let x=b.x+(col-(cols-1)/2)*56,y=b.y+row*42-39
+      if(source==='tree')y=b.y-5
+      if(source==='hen'){
+        // Each egg is collected exactly where it was laid.
+        x+=[-15,14,0][row]*(col%2?-1:1)
+        y=b.y+[-8,7,32][row]+(col%2?5:-3)
+      }
+      if(source==='cow'){
+        // Three portions per cow share its position, including after a reload.
+        y=b.y+(col%2?29:-16)
+      }
+      return {id:b.id,x,y,ready:Array.isArray(flags)&&typeof flags[i]==='boolean'?flags[i]:i<remaining}
+    })
   }
   function nearest(q,b,a){
     let best=null
@@ -161,7 +170,7 @@ const Market = (() => {
     return {x:s.player.x+38*s.player.face,y:s.player.y+20-n*4,n}
   }
   function fly(s,id,a,b,label=''){
-    s.events.push({id,x:a.x,y:a.y-38,toX:b.x,toY:b.y-35,label,t:0,target:b===s.player?b:null})
+    s.events.push({id,from:a,to:b,x:a.x,y:a.y-(a.id===id&&id==='egg'?0:38),toX:b.x,toY:b.y-35,label,t:0,target:b===s.player?b:null})
   }
   function unload(s,a,to,store){
     const i=a.bag.findIndex(id=>Object.hasOwn(store,id))

@@ -55,10 +55,13 @@ function artwork(canvas){
         for(let j=-2;j<=2;j++)for(let i=-1;i<=1;i++)oval(i*6,j*6-4,2.5,2.5,'#fff191')
         leaf(8,8,.6,1.5);leaf(-8,8,-.6,1.5)
       }else if(id==='milk'){
-        box(-10,-10,20,27,5,'#fbfcff',ink)
-        box(-6,-17,12,9,3,'#fafaff',ink)
-        box(-8,-19,16,5,2,'#399ed6',ink)
-        box(-9,-2,18,11,2,'#96d6ff')
+        box(-11,-10,22,28,2,'#f6fcff',ink)
+        box(4,-9,6,26,1,'#a3d4f2')
+        c.beginPath();c.moveTo(-11,-10);c.lineTo(-6,-18);c.lineTo(6,-18)
+        c.lineTo(11,-10);c.closePath();paint('#55abdc',ink)
+        line([-6,-19,6,-19],ink,3)
+        box(-10,-4,14,13,1,'#369dd1')
+        oval(-3,2,3,4,cream)
       }else if(id==='cake'){
         box(-16,-6,32,20,4,'#f4b556',ink)
         line([-14,4,14,4],cream,4)
@@ -216,15 +219,29 @@ function artwork(canvas){
     box(9-half,-67,half*2-18,134,15,pasture?'#afdb62':'#aa5e38','#844326',3)
     if(pasture){
       for(let i=0;i<cols;i++){
-        const x=sites[i*3].x-b.x
-        const count=sites.slice(i*3,i*3+3).filter(site=>site.ready).length
+        const first=sites[i*3],x=(source==='hen'?sites[i*3+2]:first).x-b.x
         if(source==='tree'){
+          const count=sites.slice(i*3,i*3+3).filter(site=>site.ready).length
           at(x,-5,()=>tree({kind:'tree',size:.9}),.66)
           for(let j=0;j<count;j++)fruit(b.id,x-15+j*15,-46-(j%2)*19,.6)
         }else{
-          at(x,-4+4*Math.sin(time+i),()=>animal(source==='hen',time*3+i),.75)
-          for(let j=0;j<count;j++)fruit(b.id,x+(j-(count-1)/2)*14,25,.53)
+          const hen=source==='hen',y=hen?-23-(i%2)*9:first.y-b.y
+          oval(x,hen?10:y,25,hen?34:12,hen?'#e9c363':'#88bd52')
+          for(let j=0;j<8;j++){
+            const tx=x+random(i*30+j)*36-18,ty=(hen?10:y)+(random(i*17+j+8)-.5)*(hen?48:14)
+            line([tx-3,ty+2,tx+4,ty-1],hen?'#fff19b':'#d4e975',2)
+          }
+          at(x,y+2*Math.sin(time+i),()=>{
+            if(!hen&&i%2)c.scale(-1,1)
+            animal(hen,time*3+i)
+          },hen?.65:.82)
         }
+      }
+      if(source==='hen')for(const egg of sites){
+        if(!egg.ready)continue
+        const x=egg.x-b.x,y=egg.y-b.y
+        oval(x,y+9,10,4,'#87532266')
+        fruit('egg',x,y,.69)
       }
       planks(8-half,49,half*2-16,12)
     }else for(let j=0;j<3;j++){
@@ -243,25 +260,35 @@ function artwork(canvas){
         if(sites[i*3+j].ready)fruit(b.id,x,y-(source==='stalk'?13:6),1.04)
       }
     }
+    if(source==='hen'||source==='cow')return
     at(31-half,60,()=>{
       planks(-6,-12,12,35);planks(-25,-29,50,40)
       fruit(b.id,0,-10,.8)
     })
   }
+  // Cap sprite work for unattended markets. The basket retains exact quantities.
+  const tops=new Map()
+  function stack(station,id,amount,x,base,scale=1,maxHeight=162){
+    const shown=Math.min(22,amount)
+    const rise=Math.min(12,maxHeight/Math.max(1,shown-1))
+    if(!tops.has(station))tops.set(station,{})
+    tops.get(station)[id]={x:station.x+x,y:station.y+base-(10+Math.max(0,shown-1)*rise)*scale}
+    at(x,base,()=>{
+      oval(0,0,20,7,'#56311d',ink)
+      for(let i=0;i<shown;i++){
+        fruit(id,Math.sin(i*2)*2,-10-i*rise,.95)
+      }
+    },scale)
+  }
   function bakery(q){
     shadow(86,20)
     box(-79,-81,158,90,12,'#aa6540',ink,3)
-    box(-71,-54,142,50,7,'#52312b',ink)
-    planks(-84,-91,168,31)
-    text(Grove.recipes[q.m.recipe].name.toUpperCase(),0,-75,19,cream,ink)
-    Object.keys(q.inputs).forEach((id,i)=>{
-      fruit(id,-54+i*44,-31,.66)
-      text(q.inputs[id],-37+i*44,-29,14,cream)
-    })
-    fruit(q.m.recipe,42,-32,1)
-    text(q.output,62,-29,15,cream)
-    planks(-83,-8,166,19)
-    if(q.baking)box(-75,-4,150*(1-q.baking/Grove.recipes[q.m.recipe].seconds),8,4,'#88ef57')
+    box(-71,-74,142,50,7,'#52312b',ink)
+    Object.keys(q.inputs).forEach((id,i)=>stack(q.m.baker,id,q.inputs[id],-50+i*43,-37,.88,68))
+    stack(q.m.baker,q.m.recipe,q.output,45,-37,1)
+    planks(-83,-34,166,34)
+    text(Grove.recipes[q.m.recipe].name.toUpperCase(),0,-17,19,cream,ink)
+    if(q.baking)box(-75,1,150*(1-q.baking/Grove.recipes[q.m.recipe].seconds),8,4,'#88ef57')
   }
   function pad(s,u){
     const paid=s.paid[u.key]||0,active=s.funding?.key===u.key
@@ -293,14 +320,6 @@ function artwork(canvas){
     for(let i=-5;i<=5;i++)planks(i*19-9,-41,19,54)
     planks(-116,-51,232,20)
     planks(-109,-12,218,16)
-    q.m.products.forEach((id,i)=>{
-      const x=-72+i*59
-      box(x-26,-74,54,39,5,'#78432b',ink)
-      for(let j=0;j<Math.min(q.stock[id],3);j++)fruit(id,x-15+j*15,-58,.72)
-      if(!q.stock[id])fruit(id,x,-59,.58)
-      planks(x-27,-51,55,19)
-      text(q.stock[id],x,-41,15,cream,ink)
-    })
     box(36,-72,57,35,6,'#42656a',ink,3)
     box(42,-83,44,24,4,'#214044',ink)
     text('$$',64,-70,15,'#abff87')
@@ -312,10 +331,17 @@ function artwork(canvas){
       box(x,-113,28,25,[2,2,14,14],color,ink,2)
       line([x+4,-108,x+24,-108],'#ffffff70',3)
     }
-    planks(-66,-177,132,38)
-    text(q.m.recipe?'GROCERY':'MARKET',0,-157,21,cream,'#8e4625')
+    q.m.products.forEach((id,i)=>{
+      const x=q.m.products.length===1?-35:-69+i*60
+      box(x-26,-65,52,30,5,'#78432b',ink)
+      stack(q.m.stand,id,q.stock[id],x,-51)
+      planks(x-27,-51,54,15)
+    })
+    planks(-66,-28,132,38)
+    text(q.m.recipe?'GROCERY':'MARKET',0,-9,21,cream,'#8e4625')
   }
   function draw(s,cam){
+    tops.clear()
     const {z,x,y,w,h,dpr}=cam
     c.setTransform(dpr,0,0,dpr,0,0)
     c.lineJoin=c.lineCap='round'
@@ -360,17 +386,13 @@ function artwork(canvas){
       at(m.stand.x,m.stand.y,()=>stand(q))
       if(q.workers.length||q.cashier||Object.values(q.holder).some(Boolean)){
         at(m.holder.x,m.holder.y,()=>{
-          const ids=Object.keys(q.holder),height=ids.length*27
+          const ids=Object.keys(q.holder)
           shadow(37,10)
-          box(-36,-height,72,height+8,7,wood,ink,3)
-          ids.forEach((id,i)=>{
-            const y=-height+17+i*27
-            box(-31,y-12,62,23,4,'#633a28')
-            fruit(id,-17,y,.54)
-            text(q.holder[id],11,y,14,cream)
-          })
-          planks(-38,-height-22,76,23)
-          text('HOLDER',0,-height-10,12,cream,ink)
+          box(-36,-43,72,51,7,wood,ink,3)
+          const spacing=72/ids.length
+          ids.forEach((id,i)=>stack(m.holder,id,q.holder[id],(i-(ids.length-1)/2)*spacing,-27,Math.min(.81,spacing/36)))
+          planks(-38,-22,76,27)
+          text('HOLDER',0,-8,12,cream,ink)
         })
       }
       if(q.cashier)at(q.cashier.x,q.cashier.y,()=>person(q.cashier,{skin:2,shirts:1,hair:1,hats:1}),.92)
@@ -411,8 +433,10 @@ function artwork(canvas){
     for(const e of s.events){
       if(e.id==='upgrade'){text('✓ '+e.label,e.x,e.y-95*e.t,21,cream,ink);continue}
       const dest=e.target&&(e.id==='cash'?wallet:e.target)
-      const endX=dest?dest.x:e.toX,endY=dest?dest.y-40:e.toY
-      const f=Math.min(1,e.t/.52),ex=e.x+(endX-e.x)*f,ey=e.y+(endY-e.y)*f-66*Math.sin(Math.PI*f)
+      const from=tops.get(e.from)?.[e.id],to=tops.get(e.to)?.[e.id]
+      const startX=from?.x??e.x,startY=from?.y??e.y
+      const endX=to?.x??(dest?dest.x:e.toX),endY=to?.y??(dest?dest.y-40:e.toY)
+      const f=Math.min(1,e.t/.52),ex=startX+(endX-startX)*f,ey=startY+(endY-startY)*f-66*Math.sin(Math.PI*f)
       if(e.id==='cash'){coin(ex,ey);if(e.label)text(e.label,ex,ey-26,18,cream,ink)}
       else fruit(e.id,ex,ey)
     }
