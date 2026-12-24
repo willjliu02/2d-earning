@@ -33,8 +33,10 @@ Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an 
 | Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from spawn to a paid order |
 | Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises three farms, caps and persistence |
 | HUD, shop and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
-| iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Xcode simulator build in CI |
+| iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
 
 Run `node --test tests/*.test.js` with Node 22 or later. Run the browser check on a clean local origin by visiting `/tests/browser.html` on the local server. It expects a fresh farm. Playtest touch steering on a device before release.
 
-Push a feature branch, review the web and iOS jobs and merge only after they pass. The main workflow publishes index.html and web/ to GitHub Pages at https://game.willjliu.me. Local gameplay references are excluded.
+Push a feature branch, review the web and iOS jobs and merge only after they pass. The iOS job compiles only the portable Swift resource loader and tests. Run `swiftc ios/MarketGrove.swift tests/OfflineGameTests.swift -o /tmp/offline-tests && /tmp/offline-tests` from the project root to repeat them locally. Use Actions → Build iOS app → Run workflow for the full Xcode build after changes to the native shell or packaging.
+
+On main, Pages waits only for the web job and publishes index.html and web/ to GitHub Pages at https://game.willjliu.me. Local gameplay references are excluded.

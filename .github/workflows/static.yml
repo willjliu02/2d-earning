@@ -31,12 +31,15 @@ jobs:
         with:
           path: public
   ios:
-    runs-on: macos-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: xcodebuild -project ios/MarketGrove.xcodeproj -scheme MarketGrove -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Test offline game resources in Swift
+        run: |
+          swiftc ios/MarketGrove.swift tests/OfflineGameTests.swift -o "$RUNNER_TEMP/offline-tests"
+          "$RUNNER_TEMP/offline-tests"
   deploy:
-    needs: [web, ios]
+    needs: web
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     permissions:
       contents: read
