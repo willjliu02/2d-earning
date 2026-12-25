@@ -6,6 +6,8 @@ A small illustrated farm market for the web and iOS. All sprites are drawn local
 
 Open `index.html` or serve the folder with `python3 -m http.server 8000 --bind 127.0.0.1`. Hold the mouse toward a destination, use WASD or arrows, or touch and drag to walk.
 
+Hold Shift to move 50% faster while steering with keys, mouse or touch. On touchscreens, hold Sprint with a second finger while dragging. Release to return to normal speed. This also applies to the farm car.
+
 The camera starts at 100%. Use the + and − buttons, keyboard or mouse wheel to adjust the view between 40% and 160%. Tap the percentage or press 0 to restore 100%. The overview always fits the entire town.
 
 A new farmer starts by the fountain with 200 coins. Follow the direction signs to a garden gate, or tap Map (M) and select a locked plot to visit its nearest entrance for free. Stand on the gold arrows to pay and step away to pause. Every entrance to a plot shares the same balance. Before your first purchase you can redirect a partial deposit by standing at another starter garden. After the reveal, walk through the gate. Tap an open plot on Map to travel there or Square to come home. Public streets remain accessible.

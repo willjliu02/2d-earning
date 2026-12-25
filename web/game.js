@@ -479,7 +479,7 @@ const Market = (() => {
       q.coinTimer=1/Math.min(60,12+q.cash*.35)
     }
   }
-  function update(s,dt,dx=0,dy=0){
+  function update(s,dt,dx=0,dy=0,sprinting=false){
     s.time+=dt
     neighbors(s,dt)
     s.events=s.events.filter(e=>(e.t+=dt)<.65)
@@ -488,7 +488,8 @@ const Market = (() => {
       s.player.walking=false
       if(s.reveal.t>=5)s.reveal=null
     }else{
-      move(s.player,dx,dy,dt*(s.levels.gear===2?410:225),s)
+      const speed=(s.levels.gear===2?410:225)*(sprinting?1.5:1)
+      move(s.player,dx,dy,dt*speed,s)
       const here=current(s)
       if(active(s,here))interact(s,here,dt)
       fund(s,here,dt)

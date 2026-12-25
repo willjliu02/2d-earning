@@ -217,3 +217,51 @@ test('a tall corn stack keeps its count in the basket only',()=>{
   assert.equal(read("$('load').textContent"),'16 items')
   assert.equal(read("$('contents').children.find(el=>!el.hidden).textContent"),'🌽 16')
 })
+test('holding Shift adds 50% to arrows, WASD, mouse and touch, including the farm car',()=>{
+  for(const gear of [0,2]){
+    const {read,sandbox,world,tick,p}=browser(390,844,{levels:{gear}})
+    const down=key=>sandbox.onkeydown({key,preventDefault(){}})
+    const up=key=>sandbox.onkeyup({key})
+    const speed=gear===2?410:225
+    function check(multiplier){
+      const x=p.x
+      tick()
+      assert.ok(Math.abs(p.x-x-speed*.05*multiplier)<1e-7)
+    }
+    for(const mode of ['ArrowRight','D','mouse','touch']){
+      read('Market.travel(s,Grove.square);camera()')
+      if(mode==='mouse'||mode==='touch'){
+        world.onpointerdown({pointerId:1,button:0,pointerType:mode,clientX:310,clientY:422})
+        world.onpointermove({pointerId:1,clientX:320,clientY:422})
+      }else down(mode)
+      check(1);down('Shift');check(1.5);up('Shift');check(1)
+      world.onpointerup({pointerId:1});up(mode)
+    }
+  }
+})
+test('Sprint works with a second finger, never stacks with Shift and releases independently',()=>{
+  const {read,world,sandbox,tick,p}=browser(390,844)
+  const sprint=read("$('sprint')")
+  const drag=()=>{
+    world.onpointerdown({pointerId:1,button:0,pointerType:'touch',clientX:50,clientY:400})
+    world.onpointermove({pointerId:1,clientX:120,clientY:400})
+  }
+  function check(multiplier){
+    const x=p.x
+    tick()
+    assert.ok(Math.abs(p.x-x-225*.05*multiplier)<1e-7)
+  }
+  drag()
+  sprint.onpointerdown({pointerId:2,button:0})
+  check(1.5)
+  sandbox.onkeydown({key:'Shift'})
+  check(1.5)
+  sandbox.onkeyup({key:'Shift'})
+  world.onpointerup({pointerId:1})
+  check(0)
+  drag();check(1.5)
+  sprint.onpointercancel({pointerId:2});check(1)
+  sprint.onpointerdown({pointerId:3,button:0});check(1.5)
+  sprint.onpointerup({pointerId:3});check(1)
+  read("stop()");check(0)
+})

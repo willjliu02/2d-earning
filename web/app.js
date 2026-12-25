@@ -53,7 +53,7 @@ world.onwheel=e=>{
 function setOverview(open){
   stop()
   cam.overview=open
-  $('zoom').hidden=open||!!s.reveal
+  $('sprint').hidden=$('zoom').hidden=open||!!s.reveal
   $('map').textContent=open?'Back':'Map'
   $('map').setAttribute('aria-pressed',String(open))
   camera()
@@ -65,8 +65,27 @@ $('home').onclick=()=>{
   Market.travel(s,Grove.square)
   setOverview(false)
 }
-let pointer=null
-function stop(){pointer=null;keys.clear()}
+let pointer=null,sprintPointer=null
+const sprint=$('sprint')
+function setSprintPointer(id){
+  sprintPointer=id
+  sprint.setAttribute('aria-pressed',String(id!==null))
+}
+function stop(){
+  pointer=null
+  keys.clear()
+  if(sprintPointer!==null)setSprintPointer(null)
+}
+// A second finger can hold Sprint independently of the steering pointer.
+sprint.onpointerdown=e=>{
+  if(cam.overview||s.reveal||sprintPointer!==null||e.button!==0)return
+  sprint.setPointerCapture(e.pointerId)
+  setSprintPointer(e.pointerId)
+}
+sprint.onpointerup=sprint.onpointercancel=sprint.onlostpointercapture=e=>{
+  if(e.pointerId===sprintPointer)setSprintPointer(null)
+}
+sprint.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('blur',stop)
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{stop();save()})
@@ -127,7 +146,7 @@ world.onpointerdown=e=>{
 world.onpointermove=e=>{
   if(pointer?.id===e.pointerId){pointer.x=e.clientX;pointer.y=e.clientY}
 }
-world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)stop()}
+world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)pointer=null}
 world.oncontextmenu=e=>e.preventDefault()
 onkeydown=e=>{
   if(panel.open||resetPanel.open||s.reveal)return
@@ -142,6 +161,7 @@ onkeydown=e=>{
     changeZoom(k==='0'?0:k==='-'?-10:10)
     return
   }
+  if(k==='Shift'){keys.add(k);return}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
     keys.add(k);e.preventDefault()
   }
@@ -152,7 +172,11 @@ function direction(){
     const p=pointer
     const x=p.x-(p.touch?p.ox:cam.w/2+(s.player.x-cam.x)*cam.z)
     const y=p.y-(p.touch?p.oy:cam.h/2+(s.player.y-cam.y)*cam.z)
-    return Math.hypot(x,y)<9?[0,0]:[x/cam.z,y/cam.z]
+    const length=Math.hypot(x,y)
+    if(length<9)return [0,0]
+    // Swipes specify a direction, independent of zoom and drag distance.
+    const scale=p.touch?100/length:1/cam.z
+    return [x*scale,y*scale]
   }
   const pressed=(key,alt)=>Number(keys.has(key)||keys.has(alt))
   return [100*(pressed('ArrowRight','d')-pressed('ArrowLeft','a')),100*(pressed('ArrowDown','s')-pressed('ArrowUp','w'))]
@@ -233,7 +257,7 @@ $('bag').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Buy bigger beds, a vacuum and a farm car on the ground.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
+  section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Buy bigger beds, a vacuum and a farm car on the ground.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
   for(const m of lands.filter(m=>m.recipe)){
     const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
     row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
@@ -278,7 +302,7 @@ function updateBasket(bag){
 }
 function hud(){
   updateBasket(s.player.bag)
-  $('zoom').hidden=cam.overview||!!s.reveal
+  $('sprint').hidden=$('zoom').hidden=cam.overview||!!s.reveal
   $('home').disabled=$('map').disabled=!!s.reveal
   const q=Market.current(s)
   const data={place:q.m.name,level:q.m===Grove.square?'Map · Choose a gate':!s.open.has(q.m.id)?'Stand on gate arrows':q.m.zone||'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
@@ -291,7 +315,7 @@ function frame(now){
   if(!cam.overview&&!panel.open&&!resetPanel.open&&!document.hidden){
     while(dt>0){
       const step=Math.min(dt,1/60)
-      Market.update(s,step,...direction())
+      Market.update(s,step,...direction(),keys.has('Shift')||sprintPointer!==null)
       if(s.reveal)stop()
       dt-=step;camera()
     }
