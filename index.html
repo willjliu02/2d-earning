@@ -3,15 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Market Grove</title>
+<title>Flour Fields</title>
 <link rel="stylesheet" href="web/style.css">
 </head>
 <body>
-<canvas id="world" aria-label="Market Grove farm. Hold the mouse, swipe and hold, or use arrow keys to walk."></canvas>
+<canvas id="world" aria-label="Flour Fields farm. Hold the mouse, swipe and hold, or use arrow keys to walk."></canvas>
 <header>
 <button id="profile" aria-label="Customize farmer"><canvas id="face" width="120" height="120"></canvas><span><b id="place"></b><small id="level"></small></span></button>
 <div class="wallet"><canvas id="symbol" class="coin" role="img"></canvas><b id="money"></b></div>
 <button id="help" aria-label="How to play">?</button>
+<button id="info" aria-label="About Flour Fields" title="About Flour Fields">i</button>
 </header>
 <div id="zoom" role="group" aria-label="Camera zoom">
 <button id="zoomIn" aria-label="Zoom in" title="Zoom in (+)">+</button>
@@ -25,8 +26,8 @@
 <button id="map" aria-pressed="false">Map</button>
 <button id="reset">Reset</button>
 </footer>
-<dialog id="panel">
-<div class="title"><h2></h2><button id="close" aria-label="Close">×</button></div>
+<dialog id="panel" aria-labelledby="panelTitle">
+<div class="title"><h2 id="panelTitle"></h2><button id="close" aria-label="Close">×</button></div>
 <section></section>
 </dialog>
 <dialog id="resetPanel" aria-labelledby="resetTitle">

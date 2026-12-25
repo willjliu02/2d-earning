@@ -255,8 +255,15 @@ $('bag').onclick=()=>{
     }else detail.append(q.inputs[id]+' at the bakery')
   }
 }
+$('info').onclick=()=>{
+  show('Flour Fields')
+  section.innerHTML=`
+    <p>A little farm for the ride home. Pick a few berries, bake a pie, and take your time.</p>
+    <p>A tip of the straw hat to <em>Township</em> by Playrix. Its farming ads inspired this game.</p>
+    <p class="credit">Flour Fields is an independent game. Playrix has no affiliation with it and does not sponsor or endorse it.</p>`
+}
 $('help').onclick=()=>{
-  show('Market Grove')
+  show('Flour Fields')
   section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Use the tiles below the stall to equip yourself or one numbered worker at a time. The vacuum triples harvest reach. The farm car keeps that reach and adds speed.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
   for(const m of lands.filter(m=>m.recipe)){
     const inputs=Object.keys(Grove.recipes[m.recipe].inputs)

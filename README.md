@@ -1,4 +1,4 @@
-# Market Grove
+# Flour Fields
 
 A small illustrated farm market for the web and iOS. All sprites are drawn locally. No game server, package installation or asset downloads are required.
 
@@ -40,7 +40,7 @@ Tap the portrait to customize the farmer, including overalls, a suit, a baker's 
 
 ## Swift app
 
-Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an iOS 16+ simulator. For physical devices select your signing team and a unique bundle identifier. SwiftUI hosts an offline WKWebView with the same index and web folder copied at build time. The app and browser have separate saves.
+Open `ios/FlourFields.xcodeproj` in Xcode. Select the FlourFields scheme and an iOS 16+ simulator. For physical devices select your signing team and a unique bundle identifier. SwiftUI hosts an offline WKWebView with the same index and web folder copied at build time. The app and browser have separate saves.
 
 ## Validation and release
 
@@ -51,10 +51,10 @@ Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an 
 | Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from the farm entrance to a paid order |
 | Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises six starting choices, eight recipes, staff, 8× plots, equipment and persistence |
 | HUD, basket and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
-| iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
+| iOS shell and bundled assets | ios/FlourFields.swift, ios/FlourFields.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
 
 Run `node --test tests/*.test.js` with Node 22 or later. Run the browser check on a clean local origin by visiting `/tests/browser.html` on the local server. It expects a fresh farm. Playtest touch steering on a device before release.
 
-Push a feature branch, review the web and iOS jobs and merge only after they pass. The iOS job compiles only the portable Swift resource loader and tests. Run `swiftc ios/MarketGrove.swift tests/OfflineGameTests.swift -o /tmp/offline-tests && /tmp/offline-tests` from the project root to repeat them locally. Use Actions → Build iOS app → Run workflow for the full Xcode build after changes to the native shell or packaging.
+Push a feature branch, review the web and iOS jobs and merge only after they pass. The iOS job compiles only the portable Swift resource loader and tests. Run `swiftc ios/FlourFields.swift tests/OfflineGameTests.swift -o /tmp/offline-tests && /tmp/offline-tests` from the project root to repeat them locally. Use Actions → Build iOS app → Run workflow for the full Xcode build after changes to the native shell or packaging.
 
 On main, Pages waits only for the web job and publishes index.html and web/ to GitHub Pages at https://game.willjliu.me. Local gameplay references are excluded.

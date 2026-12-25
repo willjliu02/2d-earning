@@ -1,4 +1,4 @@
-name: Test and deploy Market Grove
+name: Test and deploy Flour Fields
 on:
   push:
   pull_request:
@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Test offline game resources in Swift
         run: |
-          swiftc ios/MarketGrove.swift tests/OfflineGameTests.swift -o "$RUNNER_TEMP/offline-tests"
+          swiftc ios/FlourFields.swift tests/OfflineGameTests.swift -o "$RUNNER_TEMP/offline-tests"
           "$RUNNER_TEMP/offline-tests"
   deploy:
     needs: web
