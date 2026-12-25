@@ -124,19 +124,18 @@ const Market = (() => {
       if(active(s,q)){
         for(let i=0;i<3;i++)spawn(q,true)
         hire(s,q)
-        const porterInputs=recipes[m.recipe]?.porterInputs
         q.workers.forEach((w,i)=>{
           w.gear=number(old.workerGear?.[i]??legacyGear,equipment.tiers.length-1)
           for(const id of packed(old.bags?.[i])){
             // Finish deliveries already in transit in saves from before the role swap.
-            if(porterInputs&&id===m.recipe)holder[id]++
-            else if(porterInputs?Object.hasOwn(inputs,id):m.products.includes(id))w.bag.push(id)
+            if(m.recipe&&id===m.recipe)holder[id]++
+            else if(m.recipe?Object.hasOwn(inputs,id):m.products.includes(id))w.bag.push(id)
           }
         })
         if(q.cashier)q.cashier.bag=packed(old.cashierBag).filter(id=>m.products.includes(id))
         if(q.chef)for(const id of packed(old.chefBag)){
-          if(porterInputs&&Object.hasOwn(inputs,id))inputs[id]++
-          else if(porterInputs?id===m.recipe:Object.hasOwn(inputs,id))q.chef.bag.push(id)
+          if(Object.hasOwn(inputs,id))inputs[id]++
+          else if(id===m.recipe)q.chef.bag.push(id)
         }
       }
     }
@@ -159,7 +158,9 @@ const Market = (() => {
     const m=q.m
     if(m.recipe&&!q.chef)q.chef=actor(m.baker.x,m.baker.y+48)
     if(!q.cashier&&level(s,m,'cashier'))q.cashier=actor(m.x+626,m.y+396)
-    while(q.workers.length<level(s,m,'helper'))q.workers.push(actor(m.x+560,m.y+408))
+    while(q.workers.length<level(s,m,'helper')){
+      q.workers.push(m.recipe?actor(m.baker.x,m.baker.y+45):actor(m.x+560,m.y+408))
+    }
   }
   function pads(s,q){
     const {m}=q,list=[]
@@ -250,24 +251,19 @@ const Market = (() => {
     return [{x:h.x,y:h.y+10},{x:h.x,y},{x:square.x+550,y}]
   }
   function neighbors(s,dt){
-    const shops=s.markets.filter(q=>active(s,q))
     for(const a of s.neighbors){
       if(follow(a,dt,184)){a.inside=false;continue}
       if((a.delay-=dt)>0){a.inside=true;continue}
-      const h=G.homes[a.n],shop=shops[(a.n+(a.trip||0))%shops.length]
-      const way=doorstep(h)
-      if(shop)way.push(...route(square,shop.m),shop.m.queue[2])
-      else way.push({x:fountain.x+(a.n%2?114:-114),y:way[1].y})
+      const way=doorstep(G.homes[a.n])
+      way.push({x:fountain.x+(a.n%2?114:-114),y:way[1].y})
       a.route=[...way,...way.slice(0,-1).reverse()]
       a.delay=2+a.n%3
-      a.trip=(a.trip||0)+1
     }
   }
-  function spawn(q,waiting=false,fromHome=false){
-    const {m}=q,n=q.serial++,spot=waiting?m.queue[q.line.length]:m.entry
-    const home=G.homes[(n+m.index)%G.homes.length],start=fromHome?home:spot
-    const a={...actor(start.x,start.y),id:m.products[n%m.products.length],qty:1+(Math.floor(n/m.products.length)%3),n,home}
-    if(fromHome)a.route=[...doorstep(home),...route(square,m)]
+  function spawn(q,waiting=false){
+    const {m}=q,n=q.serial++,spot=waiting?m.queue[q.line.length]:m.exit
+    const a={...actor(spot.x,spot.y),id:m.products[n%m.products.length],qty:1+(Math.floor(n/m.products.length)%3),n}
+    if(!waiting)a.route=[m.entry]
     q.line.push(a)
   }
   function move(a,dx,dy,amount,s){
@@ -326,7 +322,7 @@ const Market = (() => {
     if(dx<177&&dy>=-205&&dy<75&&unload(s,a,m.stand,q.stock))return
     if(m.baker&&atOutput(a,m)){
       if(dist(a,m.baker)<=pickupRadius&&unload(s,a,m.baker,q.inputs))return
-      if(free(q,m.recipe,"output")&&carried(a,m.recipe)<cap){
+      if(q.output>0&&carried(a,m.recipe)<cap){
         q.output--;a.bag.push(m.recipe);fly(s,m.recipe,m.shelf,a);a.timer=.16
       }
       return
@@ -362,11 +358,20 @@ const Market = (() => {
     w.timer-=dt
     return dist(w,dest)<2&&w.timer<=0
   }
-  function staffOutput(s,q){
-    const {m}=q
-    if(!m.recipe)return 0
+  function deliverOutput(s,q,dt){
+    const {m,chef:w}=q
+    if(w.bag.length){
+      if(arrive(w,m,{x:m.holder.x-30,y:m.holder.y+30},dt))unload(s,w,m.holder,q.holder)
+      return
+    }
     const waiting=atOutput(s.player,m)&&carried(s.player,m.recipe)<capacity(s)
-    return Math.max(0,free(q,m.recipe,'output')-(waiting?1:0))
+    if(q.output<=(waiting?1:0)){
+      arrive(w,m,{x:m.baker.x,y:m.baker.y+45},dt)
+      return
+    }
+    if(arrive(w,m,m.shelf,dt)){
+      q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.shelf,w);w.timer=.16
+    }
   }
   function pick(s,q,w,i,dt){
     const {m,holder}=q
@@ -385,24 +390,9 @@ const Market = (() => {
       const available=m.beds.filter(b=>q.ready[b.id])
       const total=b=>holder[b.id]+supply[b.id]
       const order=q.line[0]
-      w.target=staffOutput(s,q)?m.shelf:
-        available.find(b=>b.id===order?.id&&total(b)<order.qty)||
+      w.target=available.find(b=>b.id===order?.id&&total(b)<order.qty)||
         available.sort((a,b)=>total(a)-total(b))[0]
       if(!w.target){w.walking=false;return}
-    }
-    if(w.target===m.shelf){
-      if(dist(w,m.shelf)>radius(w)){
-        arrive(w,m,m.shelf,dt)
-        return
-      }
-      w.walking=false
-      w.timer-=dt
-      if(w.timer>0)return
-      if(staffOutput(s,q)){
-        q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.shelf,w);w.timer=.16
-      }
-      w.target=null
-      return
     }
     const b=w.target
     if(!q.ready[b.id]){w.target=null;return}
@@ -433,6 +423,8 @@ const Market = (() => {
   // Follow public streets between the north entrances. These never cross a locked parcel.
   function route(from,to){
     const via=(m,y)=>({x:m.x+550,y:m.y+y})
+    // Adjacent open businesses share a direct east-west road.
+    if(from.row===to.row&&Math.abs(from.col-to.col)===1)return [via(from,388),via(to,388)]
     const path=[via(from,388),via(from,50)]
     if(from.row!==to.row){
       const x=to.x+50
@@ -450,11 +442,10 @@ const Market = (() => {
   // Goods remain in their visible stack until pickup. Claims expire on reload
   // because empty-handed couriers restart at their own ovens.
   function free(q,id,bin){
-    const total=bin==='output'?q.output:q[bin][id]
-    return total-(q.reserved[bin+id]||0)
+    return q[bin][id]-(q.reserved[bin+id]||0)
   }
   function supply(s,q,w,dt){
-    if(!w||follow(w,dt,390))return
+    if(follow(w,dt,390*gearFor(w).workerSpeed/equipment.tiers[0].workerSpeed))return
     const dest={x:q.m.baker.x,y:q.m.baker.y+45}
     if(w.bag.length){
       if(arrive(w,q.m,dest,dt))unload(s,w,q.m.baker,q.inputs)
@@ -462,35 +453,36 @@ const Market = (() => {
     }
     if(w.job){
       const {id,from,bin,amount}=w.job
-      const station=bin==='output'?from.m.shelf:bin==='holder'?from.m.holder:from.m.stand
+      const station=bin==='holder'?from.m.holder:from.m.stand
       if(!arrive(w,from.m,station,dt))return
       from.reserved[bin+id]-=amount
-      for(let i=0;i<amount;i++){
-        if(bin==='output'){
-          from.output--;w.bag.push(id);fly(s,id,station,w)
-        }else take(s,w,station,from[bin],id)
-      }
+      for(let i=0;i<amount;i++)take(s,w,station,from[bin],id)
       w.route=route(from.m,q.m)
       w.job=null
       return
     }
-    // Compare complete batches available per ingredient, not raw unit counts.
+    // Count other porters' outbound claims and returning cargo when planning batches.
     const needs=recipes[q.m.recipe].inputs
-    const ids=Object.keys(needs).sort((a,b)=>q.inputs[a]/needs[a]-q.inputs[b]/needs[b])
+    const pending={...q.inputs}
+    for(const other of q.workers){
+      if(other.job)pending[other.job.id]+=other.job.amount
+      for(const id of other.bag)pending[id]++
+    }
+    const ids=Object.keys(needs).sort((a,b)=>pending[a]/needs[a]-pending[b]/needs[b])
     for(const id of ids){
       const from=byId(s,source(id).id)
-      if(!active(s,from)||q.inputs[id]>=3*needs[id])continue
-      const available=key=>key==='output'?staffOutput(s,from):free(from,id,key)
-      const bins=recipes[from.m.recipe]?.porterInputs&&from.workers.length?['holder','stock']:['holder','output','stock']
-      const bin=bins.find(key=>available(key)>0)
+      // Share scarce processed goods across workshops before stockpiling extra batches.
+      const limit=(from.m.recipe?1:3)*needs[id]
+      if(!active(s,from)||pending[id]>=limit)continue
+      const bin=['holder','stock'].find(key=>free(from,id,key)>0)
       if(!bin)continue
-      const amount=Math.min(available(bin),from.m.recipe?needs[id]:4,3*needs[id]-q.inputs[id])
+      const amount=Math.min(free(from,id,bin),gearFor(w).load,limit-pending[id])
       from.reserved[bin+id]=(from.reserved[bin+id]||0)+amount
       w.job={from,id,bin,amount}
       w.route=route(q.m,from.m)
       return
     }
-    arrive(w,q.m,dest,dt)
+    arrive(w,q.m,{x:dest.x-65*(q.workers.indexOf(w)+1),y:dest.y},dt)
   }
   function trade(s,q,dt){
     const {m}=q,opening=s.reveal?.index===m.index
@@ -506,9 +498,9 @@ const Market = (() => {
       const amount=c.qty*price(s,c.id)+Math.min(3,Math.floor(s.sales/10))
       q.cash+=amount;s.sales++
       fly(s,c.id,m.stand,c);fly(s,'cash',c,m.till,'+'+amount)
-      c.route=[...route(m,square),...doorstep(c.home).reverse()]
+      c.route=[m.entry,m.exit]
       c.bag.push(c.id)
-      q.leaving.push(q.line.shift());spawn(q,false,true);q.cool=1.4
+      q.leaving.push(q.line.shift());spawn(q);q.cool=1.4
     }
     const near=dist(s.player,m.till)<68
     if(!q.cash||!near){q.coinTimer=0;return}
@@ -537,18 +529,14 @@ const Market = (() => {
     }
     for(const q of s.markets){
       if(!active(s,q))continue
-      const porterInputs=recipes[q.m.recipe]?.porterInputs
-      if(porterInputs){
-        for(const w of q.workers)supply(s,q,w,dt)
-      }else supply(s,q,q.chef,dt)
-      produce(s,q,dt)
-      if(porterInputs){
-        if(q.chef.bag.length||q.workers.length&&staffOutput(s,q))pick(s,q,q.chef,0,dt)
-        else{
-          q.chef.target=null
-          arrive(q.chef,q.m,{x:q.m.baker.x,y:q.m.baker.y+45},dt)
-        }
-      }else q.workers.forEach((w,i)=>pick(s,q,w,i,dt))
+      if(q.m.recipe){
+        for(const porter of q.workers)supply(s,q,porter,dt)
+        produce(s,q,dt)
+        deliverOutput(s,q,dt)
+      }else{
+        produce(s,q,dt)
+        q.workers.forEach((w,i)=>pick(s,q,w,i,dt))
+      }
       restock(s,q,dt)
       trade(s,q,dt)
     }

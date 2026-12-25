@@ -26,7 +26,7 @@ A new farmer starts by the fountain with 200 coins. Follow the direction signs t
 | Cake-ville | Vanilla cake, carrot cake, strawberry shortcake, chocolate cake or dark chocolate cake | 460–600 each |
 | Pie-town | Apple, strawberry or blueberry pie | 390–430 each |
 
-Cocoa Grove sits south of Golden Fields. Take beans and milk east to the matching chocolate works. Carry the bars west to the corresponding bakery or let the bakers fetch them. The player waiting at the counter has priority on one finished item.
+Cocoa Grove sits south of Golden Fields. Take beans and milk east to the matching chocolate works. Carry the bars west to the corresponding bakery or let the bakery porters fetch them. The player waiting at the counter has priority on one finished item.
 
 Each row makes one item. The same quantities appear on the machines, in the basket report and under **?**.
 
@@ -44,7 +44,7 @@ Open all ingredient suppliers to enable a processing business. Stand at a gray g
 
 Walk near each crop and carry it to the matching stall. Only the player collects coins from the register. Each product starts with ten basket slots. Shop deposits and pickups move one unit at a time. Each garden expansion doubles the planted area, up to eight beds and 96 harvest spots per crop. Stand on the equipment tile for You or a numbered picker or porter below the stall. Each person buys a vacuum for 110 coins and then a farm car for 220. Both reach 150 units, three times the starting 50, including eggs and milk. The car raises player speed from 225 to 410 units per second and worker speed from 154 to 332. Your equipment travels with you. Workers and their payments belong to their own market. Existing employees keep previously shared gear and new hires start by hand.
 
-Pickers gather goods for holders. Cashiers transfer holder stock to stalls. At the Sugar Mill, hiring a porter automates both trips. The porter fetches cane from the Golden Fields holder or stall and the chef carries sugar from the mill to its holder. Other workshops use chefs for supply runs and porters for finished goods. You can also deliver to a machine yourself and carry finished goods to the shop. The basket shows per-item totals and opens the stock report.
+Pickers gather goods for holders. Cashiers transfer holder stock to stalls. At every processing business, porters fetch ingredients from supplier holders or stalls and deliver them to the machine. Makers stay in their own workshop area and carry finished goods to its holder, even without a porter. Only porters and the player travel between districts. Customers queue and leave locally, and residents walk around Town Square. You can also deliver to a machine yourself and carry finished goods to the shop. The basket shows per-item totals and opens the stock report.
 
 Tap the portrait to customize the farmer, including overalls, a suit, a baker's uniform or a shopkeeper apron. Progress saves to local storage on this device and origin. Earlier farms keep their wallet, unlocked businesses, compatible inventory and upgrades. Hen Hollow splits into eggs, dairy and vanilla cake. Old partial gate deposits return to the wallet. Reset asks for confirmation and starts a new town.
 

@@ -748,7 +748,7 @@ function artwork(canvas){
     })
     if(!preview)for(const u of Market.pads(s,q))pad(s,u)
     if(m.baker)processing(q,preview?0:s.time)
-    const local=Grove.recipes[m.recipe]?.porterInputs?[]:q.workers
+    const local=m.recipe?[]:q.workers
     const staff=preview?[]:[...local,q.cashier].filter(Boolean)
     const rear=a=>a.y<=m.stand.y+16
     for(const a of staff)if(rear(a))drawWorker(q,a)
@@ -799,8 +799,8 @@ function artwork(canvas){
     const onScreen=a=>Math.abs(a.x-x)<w/2+110&&Math.abs(a.y-y)<h/2+170
     for(const a of s.neighbors)if(!a.inside&&onScreen(a))at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:a.n%5,hair:1,hats:2}),.82)
     for(const q of s.markets){
-      // Traveling porters can be on screen even when their home mill is not.
-      if(Grove.recipes[q.m.recipe]?.porterInputs)for(const w of q.workers)if(onScreen(w))drawWorker(q,w)
+      // Traveling porters can be on screen even when their workshop is not.
+      if(q.m.recipe)for(const w of q.workers)if(onScreen(w))drawWorker(q,w)
       if(q.chef&&onScreen(q.chef))at(q.chef.x,q.chef.y,()=>person(q.chef,{outfit:2,skin:q.m.index%4,shirts:1,hair:0,hats:2}),.95)
       for(const a of [...q.line,...q.leaving]){
         if(!onScreen(a))continue

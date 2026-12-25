@@ -33,7 +33,7 @@ const Grove = (() => {
   const cocoaCake=bar=>({name:'Bakery',inputs:{[bar]:1,egg:1,sugar:1,flour:1},seconds:4})
   const recipes={chocolate:chocolate(1,2),darkChocolate:chocolate(3,1),
     chocolateCake:cocoaCake('chocolate'),darkCake:cocoaCake('darkChocolate'),
-    sugar:{...mill('cane'),porterInputs:true},flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
+    sugar:mill('cane'),flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
     carrotCake:cake('carrot'),applePie:pie('apple'),berryPie:pie('berry'),bluePie:pie('blueberry')}
   const farm=(id,name,col,row,crops)=>({id,name,col,row,crops,cost:200})
   const shop=(recipe,name,col,row,cost)=>({id:recipe,name,col,row,recipe,crops:[],cost})
@@ -117,7 +117,7 @@ const Grove = (() => {
     return {...m,index,x,y,scenery,roads,beds,paths,gates,zone,products:m.recipe?[m.recipe]:m.crops,
       holder:point(939,270),stand:point(736,342),till:point(870,392),baker:m.recipe?point(352,509):null,
       shelf:m.recipe?point(497,509):null,
-      queue:[point(696,434),point(696,514),point(696,594)],entry:point(550,388),exit:point(550,388)}
+      queue:[point(696,434),point(696,514),point(696,594)],entry:point(550,388),exit:point(550,112)}
   }
   const lands=maps.map(generate),square=lands.find(m=>m.id==='square')
   const fountain={x:square.x+920,y:square.y+560}
