@@ -193,7 +193,7 @@ const Market = (() => {
     const x=Math.abs(p.x-u.x),y=Math.abs(p.y-u.y)
     if(u.recipient)return x<64&&y<26
     if(!u.land)return x<53&&y<30
-    return u.dx?x<=u.depth/2&&y<=44:y<=u.depth/2&&x<=44
+    return u.dx?x<=u.depth/2&&y<=u.span/2:y<=u.depth/2&&x<=u.span/2
   }
   function fund(s,q,dt){
     const p=s.player
@@ -303,6 +303,7 @@ const Market = (() => {
     a.timer=gearFor(a).interval
     return true
   }
+  const atOutput=(a,m)=>Math.min(dist(a,m.baker),dist(a,m.shelf))<=radius(a)
   function interact(s,q,dt){
     const a=s.player
     a.timer-=dt
@@ -315,10 +316,10 @@ const Market = (() => {
     }
     const dx=Math.abs(a.x-m.stand.x),dy=a.y-m.stand.y
     if(dx<177&&dy>=-205&&dy<75&&unload(s,a,m.stand,q.stock))return
-    if(m.baker&&dist(a,m.baker)<=radius(a)){
+    if(m.baker&&atOutput(a,m)){
       if(dist(a,m.baker)<=pickupRadius&&unload(s,a,m.baker,q.inputs))return
       if(free(q,m.recipe,"output")&&carried(a,m.recipe)<cap){
-        q.output--;a.bag.push(m.recipe);fly(s,m.recipe,m.baker,a);a.timer=.16
+        q.output--;a.bag.push(m.recipe);fly(s,m.recipe,m.shelf,a);a.timer=.16
       }
       return
     }
@@ -353,6 +354,12 @@ const Market = (() => {
     w.timer-=dt
     return dist(w,dest)<2&&w.timer<=0
   }
+  function staffOutput(s,q){
+    const {m}=q
+    if(!m.recipe)return 0
+    const waiting=atOutput(s.player,m)&&carried(s.player,m.recipe)<capacity(s)
+    return Math.max(0,free(q,m.recipe,'output')-(waiting?1:0))
+  }
   function pick(s,q,w,i,dt){
     const {m,holder}=q
     if(w.bag.length&&(!w.target||w.bag.length>=gearFor(w).load||!q.ready[w.target.id])){
@@ -370,21 +377,21 @@ const Market = (() => {
       const available=m.beds.filter(b=>q.ready[b.id])
       const total=b=>holder[b.id]+supply[b.id]
       const order=q.line[0]
-      w.target=m.recipe&&free(q,m.recipe,"output")?m.baker:
+      w.target=staffOutput(s,q)?m.shelf:
         available.find(b=>b.id===order?.id&&total(b)<order.qty)||
         available.sort((a,b)=>total(a)-total(b))[0]
       if(!w.target){w.walking=false;return}
     }
-    if(w.target===m.baker){
-      if(dist(w,m.baker)>radius(w)){
-        arrive(w,m,{x:m.baker.x,y:m.baker.y+42},dt)
+    if(w.target===m.shelf){
+      if(dist(w,m.shelf)>radius(w)){
+        arrive(w,m,m.shelf,dt)
         return
       }
       w.walking=false
       w.timer-=dt
       if(w.timer>0)return
-      if(free(q,m.recipe,"output")){
-        q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.baker,w);w.timer=.16
+      if(staffOutput(s,q)){
+        q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.shelf,w);w.timer=.16
       }
       w.target=null
       return
@@ -448,9 +455,8 @@ const Market = (() => {
     }
     if(w.job){
       const {id,from,bin,amount}=w.job
-      const station=bin==='output'?from.m.baker:bin==='holder'?from.m.holder:from.m.stand
-      const target=bin==='output'?{x:station.x,y:station.y+42}:station
-      if(!arrive(w,from.m,target,dt))return
+      const station=bin==='output'?from.m.shelf:bin==='holder'?from.m.holder:from.m.stand
+      if(!arrive(w,from.m,station,dt))return
       from.reserved[bin+id]-=amount
       for(let i=0;i<amount;i++){
         if(bin==='output'){
@@ -461,13 +467,16 @@ const Market = (() => {
       w.job=null
       return
     }
-    const ids=Object.keys(q.inputs).sort((a,b)=>q.inputs[a]-q.inputs[b])
+    // Compare complete batches available per ingredient, not raw unit counts.
+    const needs=recipes[q.m.recipe].inputs
+    const ids=Object.keys(needs).sort((a,b)=>q.inputs[a]/needs[a]-q.inputs[b]/needs[b])
     for(const id of ids){
       const from=byId(s,source(id).id)
-      if(!active(s,from)||q.inputs[id]>=3)continue
-      const bin=['holder','output','stock'].find(key=>free(from,id,key)>0)
+      if(!active(s,from)||q.inputs[id]>=3*needs[id])continue
+      const available=key=>key==='output'?staffOutput(s,from):free(from,id,key)
+      const bin=['holder','output','stock'].find(key=>available(key)>0)
       if(!bin)continue
-      const amount=Math.min(free(from,id,bin),from.m.recipe?1:4)
+      const amount=Math.min(available(bin),from.m.recipe?needs[id]:4,3*needs[id]-q.inputs[id])
       from.reserved[bin+id]=(from.reserved[bin+id]||0)+amount
       w.job={from,id,bin,amount}
       w.route=route(q.m,from.m)

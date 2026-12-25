@@ -21,10 +21,26 @@ A new farmer starts by the fountain with 200 coins. Follow the direction signs t
 | Apple Vale | Apples and blueberries | 200 |
 | Golden Fields | Sugar cane and wheat | 200 |
 | Sugar Mill and Flour Mill | One cane makes sugar. One wheat makes flour. | 260 each |
-| Cake-ville | Vanilla cake, carrot cake or strawberry shortcake | 460–520 each |
+| Cocoa Grove | Harvest cocoa beans from ripe pods | 200 |
+| Chocolate works | Milk chocolate or dark chocolate | 300 or 340 |
+| Cake-ville | Vanilla cake, carrot cake, strawberry shortcake, chocolate cake or dark chocolate cake | 460–600 each |
 | Pie-town | Apple, strawberry or blueberry pie | 390–430 each |
 
-Every dessert uses one sugar, one flour and one of its named crops. Cakes also use one egg and one milk. Open all ingredient suppliers to enable a processing business. Stand at a gray gate for missing ingredients or tap **?** for the recipe directory.
+Cocoa Grove sits south of Golden Fields. Take beans and milk east to the matching chocolate works. Carry the bars west to the corresponding bakery or let the bakers fetch them. The player waiting at the counter has priority on one finished item.
+
+Each row makes one item. The same quantities appear on the machines, in the basket report and under **?**.
+
+| Product | Ingredients per batch |
+| --- | --- |
+| Sugar or flour | 1 sugar cane or 1 wheat, respectively |
+| Milk chocolate | 1 cocoa bean + 2 milk |
+| Dark chocolate | 3 cocoa beans + 1 milk |
+| Chocolate cake | 1 milk chocolate bar + 1 egg + 1 sugar + 1 flour |
+| Dark chocolate cake | 1 dark chocolate bar + 1 egg + 1 sugar + 1 flour |
+| Vanilla cake, carrot cake or strawberry shortcake | 1 vanilla bean, carrot or strawberry + 1 egg + 1 milk + 1 sugar + 1 flour |
+| Apple, strawberry or blueberry pie | 1 matching fruit + 1 sugar + 1 flour |
+
+Open all ingredient suppliers to enable a processing business. Stand at a gray gate for missing ingredients or tap **?** for the recipe directory.
 
 Walk near each crop and carry it to the matching stall. Only the player collects coins from the register. Each product starts with ten basket slots. Shop deposits and pickups move one unit at a time. Each garden expansion doubles the planted area, up to eight beds and 96 harvest spots per crop. Stand on the equipment tile for You or a numbered picker or porter below the stall. Each person buys a vacuum for 110 coins and then a farm car for 220. Both reach 150 units, three times the starting 50, including eggs and milk. The car raises player speed from 225 to 410 units per second and worker speed from 154 to 332. Your equipment travels with you. Workers and their payments belong to their own market. Existing employees keep previously shared gear and new hires start by hand.
 
@@ -49,7 +65,7 @@ Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an 
 | Map generation, obstacles and connections | web/world.js | tests/game.test.js checks seeds, boundaries and travel |
 | Mouse, touch, camera and draw loop | web/app.js, web/art.js | tests/controls.test.js runs mouse, touch, keyboard and camera checks with simulated frames |
 | Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from the farm entrance to a paid order |
-| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises six starting choices, eight recipes, staff, 8× plots, equipment and persistence |
+| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises seven starting choices, twelve recipes, staff, 8× plots, equipment and persistence |
 | HUD, basket and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
 | iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
 

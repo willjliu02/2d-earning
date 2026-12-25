@@ -241,6 +241,12 @@ $('profile').onclick=()=>{
     select(0)
   }
 }
+function formula(id,withSources=false){
+  return Object.entries(Grove.recipes[id].inputs).map(([input,n])=>{
+    const origin=withSources?' ('+Grove.source(input).name+')':''
+    return n+' × '+items[input].name+origin
+  }).join(' + ')
+}
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
   if(s.open.size===1)row('🧺','Your basket is empty','Open Map, select a farm and stand on its gate marker to buy it.')
@@ -249,18 +255,19 @@ $('bag').onclick=()=>{
     const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
       q.m.name+' · '+q.holder[id]+' in holder · ')
     const detail=entry.querySelector('small')
-    if(q.m.products.includes(id)){
-      detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
-      if(id===q.m.recipe)detail.append(' · '+q.output+' ready')
-    }else detail.append(q.inputs[id]+' at the bakery')
+    detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
+    if(q.m.recipe)detail.append(' · '+q.output+' ready',document.createElement('br'),'Per batch · '+formula(id))
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
   section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Use the tiles below the stall to equip yourself or one numbered worker at a time. The vacuum triples harvest reach. The farm car keeps that reach and adds speed.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
+  const guide=document.createElement('p')
+  guide.textContent='Find Cocoa Grove south of Golden Fields. Take beans and milk to the chocolate works, then deliver bars to the matching bakery. Each recipe below makes one item.'
+  section.append(guide)
   for(const m of lands.filter(m=>m.recipe)){
-    const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
-    row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
+    const id=m.recipe
+    row(items[id].icon,'1 × '+items[id].name,formula(id,true))
   }
 }
 function coinIcon(icon=document.createElement('canvas')){

@@ -81,6 +81,20 @@ function artwork(canvas){
         box(-11,-17,22,6,2,cream,ink)
         oval(0,2,10,10,cream)
         text(id==='sugar'?'S':'F',0,2,13)
+      }else if(id==='cocoa'){
+        for(const side of [-1,1])at(side*6,side*4,()=>{
+          c.rotate(.54*side)
+          oval(0,0,8,13,'#8b422b','#4b291f',2)
+          line([-1,-9,1,0,-2,9],'#e19258',2)
+        })
+      }else if(items[id].bar){
+        const color=items[id].bar
+        c.rotate(-.28)
+        box(-13,-18,26,36,3,color,ink,2)
+        for(const x of [-10,1])for(const y of [-15,-4])box(x,y,9,9,2,color,'#e9ad75',1)
+        box(-14,2,28,16,2,id==='chocolate'?'#e65244':'#543989',ink)
+        box(-14,0,28,4,1,cream)
+        oval(0,10,4,4,'#ffdb75')
       }else if(id.endsWith('Pie')){
         oval(0,4,18,12,'#cf8234',ink)
         oval(0,0,18,12,'#f8bc57',ink)
@@ -90,9 +104,9 @@ function artwork(canvas){
           line([i*7-4,-7,i*7+4,7],light,3)
         }
       }else if(items[id].color&&Grove.recipes[id]){
-        box(-16,-6,32,20,4,'#f4b556',ink)
+        box(-16,-6,32,20,4,items[id].icing?items[id].color:'#f4b556',ink)
         line([-14,4,14,4],cream,4)
-        box(-17,-11,34,10,5,'#fffaf5',ink)
+        box(-17,-11,34,10,5,items[id].icing||'#fffaf5',ink)
         oval(0,-14,6,5,items[id].color,ink)
       }else if(id==='tomato'||id==='berry'||id==='apple'){
         oval(0,0,15,14,'#c43028','#822d24')
@@ -432,7 +446,13 @@ function artwork(canvas){
         if(source==='tree'){
           const count=sites.slice(i*3,i*3+3).filter(site=>site.ready).length
           at(x,-5,()=>tree({kind:'tree',size:.9}),.66)
-          for(let j=0;j<count;j++)fruit(b.id,x-15+j*15,-46-(j%2)*19,.6)
+          for(let j=0;j<count;j++)at(x-15+j*15,-46-(j%2)*19,()=>{
+            if(b.id==='cocoa'){
+              oval(0,0,8,14,'#e58226',ink,1.5)
+              oval(0,0,4,13,'#ffbb3b','#994623',1)
+              leaf(3,-13,.75,.57)
+            }else fruit(b.id,0,0,.6)
+          })
         }else{
           const hen=source==='hen',y=hen?-23-(i%2)*9:first.y-b.y
           oval(x,hen?10:y,25,hen?34:12,hen?'#e9c363':'#88bd52')
@@ -495,7 +515,11 @@ function artwork(canvas){
     box(-71,-74,142,50,7,'#52312b',ink)
     const ids=Object.keys(q.inputs)
     ids.forEach((id,i)=>stack(q.m.baker,id,q.inputs[id],-56+i*86/ids.length,-37,.54,68))
-    stack(q.m.baker,q.m.recipe,q.output,45,-37,1)
+    // Finished goods have their own shelf so tall stacks leave the recipe visible.
+    at(q.m.shelf.x-q.m.baker.x,q.m.shelf.y-q.m.baker.y,()=>{
+      planks(-34,-23,68,23)
+      stack(q.m.shelf,q.m.recipe,q.output,0,-23,.93)
+    })
     planks(-83,-34,166,34)
     text(Grove.recipes[q.m.recipe].name.toUpperCase(),0,-17,19,cream,ink)
     if(q.baking)box(-75,1,150*(1-q.baking/Grove.recipes[q.m.recipe].seconds),8,4,'#88ef57')
@@ -597,7 +621,7 @@ function artwork(canvas){
     }
   }
   function gate(s,g,t=null){
-    const {dx,dy,rail,depth}=g
+    const {dx,dy,rail,depth,span}=g
     const opening=t!==null,blocked=g.missing?.length>0
     at(rail.x,rail.y,()=>{
       c.rotate(Math.atan2(dy,dx))
@@ -608,8 +632,8 @@ function artwork(canvas){
         oval(-3,dir*56-4,8,6,light)
       }
       if(opening)return
-      box(3,-44,depth-4,88,9,blocked?'#5a6462':'#f4b432',cream,3)
-      for(const y of [-20,15])line([depth*.69,y-10,depth*.36,y,depth*.69,y+10],blocked?cream:ink,5)
+      box(2,-span/2,depth-4,span,9,blocked?'#5a6462':'#f4b432',cream,3)
+      for(const y of [-18,18])line([depth*.69,y-10,depth*.36,y,depth*.69,y+10],blocked?cream:ink,5)
     })
     if(opening)return
     const paid=s.paid[g.key]||0
@@ -618,7 +642,11 @@ function artwork(canvas){
       text(g.name,0,-19,18,cream)
       if(blocked){
         text('🔒',-65,10,19)
-        g.missing.forEach((id,i)=>fruit(id,-36+i*26,12,.56))
+        g.missing.forEach((id,i)=>{
+          const x=(i-(g.missing.length-1)/2)*26+14
+          fruit(id,x,5,.5)
+          text('×'+Grove.recipes[g.land.recipe].inputs[id],x,24,12,cream)
+        })
       }else{
         g.land.products.forEach((id,i)=>fruit(id,-64+i*29,12,.62))
         coin(7,10,11)
@@ -628,7 +656,7 @@ function artwork(canvas){
     })
   }
   function processing(q,time){
-    const m=q.m,mill=m.zone==='Mill district'
+    const m=q.m,mill=m.zone==='Mill district',bar=items[m.recipe].bar
     at(m.baker.x,m.baker.y,()=>{
       box(-110,-176,220,174,15,'#ffe2a7',ink,3)
       box(-123,-201,246,54,12,mill?'#38958d':'#c75771',ink,4)
@@ -637,10 +665,18 @@ function artwork(canvas){
         for(let i=0;i<4;i++){c.rotate(Math.PI/2);planks(0,-7,84,14);box(30,0,54,20,3,cream,ink)}
         oval(0,0,12,12,light,ink)
       })
-      else for(let i=-3;i<=3;i++)box(i*32-16,-196,32,53,8,i%2?cream:'#ec7388',ink)
-      box(-98,-143,196,53,10,'#643e31',ink)
-      const ids=Object.keys(q.inputs)
-      ids.forEach((id,i)=>fruit(id,(i-(ids.length-1)/2)*36,-116,.78))
+      else if(bar){
+        box(-122,-202,244,58,10,bar,ink,3)
+        for(let i=-5;i<=5;i++)box(i*21-9,-195,18,39,5,bar,'#e2ac75',2)
+        at(0,-175,()=>fruit(m.recipe,0,0,1.6))
+      }else for(let i=-3;i<=3;i++)box(i*32-16,-196,32,53,8,i%2?cream:'#ec7388',ink)
+      box(-110,-148,220,61,10,'#502e26',ink)
+      const inputs=Object.entries(Grove.recipes[m.recipe].inputs)
+      inputs.forEach(([id,n],i)=>{
+        const x=(i-(inputs.length-1)/2)*Math.min(64,210/inputs.length)
+        fruit(id,x,-128,.76)
+        text('×'+n,x,-99,17,cream)
+      })
       bakery(q)
     })
   }
@@ -824,7 +860,7 @@ function artwork(canvas){
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
       if(u){
-        const msg=u.missing?.length?'Needs '+u.missing.map(id=>items[id].icon).join(' '):(u.owner?u.owner+' · ':'')+u.name+' · '+(u.cost-(s.paid[u.key]||0))
+        const msg=u.missing?.length?'Needs '+u.missing.map(id=>Grove.recipes[u.land.recipe].inputs[id]+'×'+items[id].icon).join(' '):(u.owner?u.owner+' · ':'')+u.name+' · '+(u.cost-(s.paid[u.key]||0))
         text(msg,p.x,p.y-154,19,cream,ink)
       }
     }

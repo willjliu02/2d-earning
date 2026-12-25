@@ -12,6 +12,11 @@ const Grove = (() => {
     vanilla:{name:'Vanilla bean',icon:'🌼',price:7,seconds:5,source:'vine'},
     cane:{name:'Sugar cane',icon:'🎋',price:5,seconds:3,source:'stalk'},
     wheat:{name:'Wheat',icon:'🌾',price:5,seconds:3,source:'stalk'},
+    cocoa:{name:'Cocoa bean',icon:'🫘',price:7,seconds:4,source:'tree'},
+    chocolate:{name:'Milk chocolate',icon:'🍫',price:34,bar:'#ad6036'},
+    darkChocolate:{name:'Dark chocolate',icon:'🌑🍫',price:42,bar:'#4d2723'},
+    chocolateCake:{name:'Chocolate cake',icon:'🍫🍰',price:98,color:'#ae6337',icing:'#db9963'},
+    darkCake:{name:'Dark chocolate cake',icon:'🌑🍰',price:112,color:'#522a25',icing:'#814633'},
     sugar:{name:'Sugar',icon:'🧊',price:14},
     flour:{name:'Flour',icon:'🛍️',price:14},
     carrotCake:{name:'Carrot cake',icon:'🥕🍰',price:68,color:'#ed9039'},
@@ -24,7 +29,11 @@ const Grove = (() => {
   const mill=id=>({name:'Mill',inputs:{[id]:1},seconds:2})
   const pie=id=>({name:'Pie oven',inputs:{[id]:1,sugar:1,flour:1},seconds:3})
   const cake=id=>({name:'Bakery',inputs:{[id]:1,egg:1,milk:1,sugar:1,flour:1},seconds:4})
-  const recipes={sugar:mill('cane'),flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
+  const chocolate=(cocoa,milk)=>({name:'Chocolate',inputs:{cocoa,milk},seconds:3})
+  const cocoaCake=bar=>({name:'Bakery',inputs:{[bar]:1,egg:1,sugar:1,flour:1},seconds:4})
+  const recipes={chocolate:chocolate(1,2),darkChocolate:chocolate(3,1),
+    chocolateCake:cocoaCake('chocolate'),darkCake:cocoaCake('darkChocolate'),
+    sugar:mill('cane'),flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
     carrotCake:cake('carrot'),applePie:pie('apple'),berryPie:pie('berry'),bluePie:pie('blueberry')}
   const farm=(id,name,col,row,crops)=>({id,name,col,row,crops,cost:200})
   const shop=(recipe,name,col,row,cost)=>({id:recipe,name,col,row,recipe,crops:[],cost})
@@ -39,7 +48,12 @@ const Grove = (() => {
     shop('carrotCake','Carrot Cake',-1,0,480),shop('shortcake','Shortcake',-1,1,520),
     shop('cake','Vanilla Cake',-1,2,460),shop('applePie','Apple Pie',3,0,390),
     shop('berryPie','Strawberry Pie',3,1,420),shop('bluePie','Blueberry Pie',3,2,430),
-    {id:'square',name:'Town Square',col:1,row:1,crops:[],cost:0}
+    {id:'square',name:'Town Square',col:1,row:1,crops:[],cost:0},
+    farm('cocoaGrove','Cocoa Grove',1,3,['cocoa']),
+    shop('chocolate','Milk Choc.',2,3,300),
+    shop('darkChocolate','Dark Choc.',3,3,340),
+    shop('chocolateCake','Choc. Cake',-1,3,560),
+    shop('darkCake','Dark Cake',0,3,600)
   ]
   const equipment={cost:110,x:870,y:607,spacing:142,tiers:[
     {name:'Hand',reach:1,interval:.16,load:4,playerSpeed:225,workerSpeed:154},
@@ -65,7 +79,9 @@ const Grove = (() => {
     const u=smooth(x-i),v=smooth(y-j),at=(a,b)=>random(seed+a+b*1543)
     return (1-v)*((1-u)*at(i,j)+u*at(i+1,j))+v*((1-u)*at(i,j+1)+u*at(i+1,j+1))
   }
-  const nearEdge=90,farEdge=42
+  // Both street margins must fit a complete marker, even at opposing locked gates.
+  const gateDepth=58,gateSpan=88,approachWidth=64
+  const nearEdge=90,farEdge=gateDepth+2
   function generate(m,index){
     const x=m.col*width,y=m.row*height,point=(u,v)=>({x:x+u,y:y+v})
     const square=m.id==='square',paths=[],scenery=[]
@@ -77,13 +93,13 @@ const Grove = (() => {
     // verge, leaving two distinct payment areas when both neighbors are locked.
     const gates=square?[]:paths.map(({x,y,dx,dy})=>{
       const inset=dx+dy>0?farEdge:nearEdge
-      const depth=Math.min(58,inset-2)
       const rail={x:x-dx*inset,y:y-dy*inset}
-      return {dx,dy,rail,depth,x:rail.x+dx*depth/2,y:rail.y+dy*depth/2}
+      return {dx,dy,rail,depth:gateDepth,span:gateSpan,x:rail.x+dx*gateDepth/2,y:rail.y+dy*gateDepth/2}
     })
     // Public streets stay open along the edges, even beside unopened businesses.
     const roads=[{width:80,points:[0,50,width,50]},{width:80,points:[50,0,50,height]},
-      {width:56,points:square?[0,388,400,354,1440,354,width,388]:[0,388,width,388]},{width:70,points:m.crops.length?[550,0,550,608,440,651,440,1040,550,1090,550,height]:[550,0,550,height]}]
+      {width:approachWidth,points:square?[0,388,400,354,1440,354,width,388]:[0,388,width,388]},
+      {width:approachWidth,points:m.crops.length?[550,0,550,608,440,651,440,1030,550,height-farEdge,550,height]:[550,0,550,height]}]
     if(square){
       roads.push({width:90,points:[920,50,920,height]},{width:100,points:[50,560,width,560]},
         {width:68,points:[400,354,1440,354,1440,788,400,788,400,354]})
@@ -96,9 +112,11 @@ const Grove = (() => {
       }
     }
     const beds=m.crops.map((id,i)=>({id,...point(316,i?493:245)}))
-    const zone=m.col===-1?'Cake-ville':m.col===3?'Pie-town':m.recipe?'Mill district':''
+    const zone=!m.recipe?'':items[m.recipe].bar?'Chocolate works':
+      m.recipe.endsWith('Pie')?'Pie-town':recipes[m.recipe].name==='Mill'?'Mill district':'Cake-ville'
     return {...m,index,x,y,scenery,roads,beds,paths,gates,zone,products:m.recipe?[m.recipe]:m.crops,
       holder:point(939,270),stand:point(736,342),till:point(870,392),baker:m.recipe?point(352,509):null,
+      shelf:m.recipe?point(497,509):null,
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(550,388),exit:point(550,388)}
   }
   const lands=maps.map(generate),square=lands.find(m=>m.id==='square')
