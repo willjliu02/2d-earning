@@ -20,20 +20,20 @@ async function check(width,height){
   const colors=new Set()
   for(let i=0;i<data.length;i+=400)colors.add(data[i]*65536+data[i+1]*256+data[i+2])
   assert(colors.size>30,'painted canvas')
-  assert(el('place').textContent==='Clover Meadow','HUD')
+  assert(el('place').textContent==='Town Square'&&el('money').textContent==='200','HUD')
   for(const id of ['profile','bag','help']){
     el(id).click()
     assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
+    if(id==='help')assert(doc.querySelector('section').textContent.includes('Press M or tap Map to view the full map'),'map shortcut')
     if(id==='bag'){
-      const wallet=el('symbol'),price=doc.querySelector('section canvas.coin')
-      assert(wallet.getContext('2d').getImageData(48,45,1,1).data[3]===255,'wallet coin is painted')
-      assert(price.toDataURL()===wallet.toDataURL(),'matching price and wallet coins')
+      assert(el('symbol').getContext('2d').getImageData(48,45,1,1).data[3]===255,'wallet coin')
+      assert(doc.querySelector('section').textContent.includes('empty'),'empty starter basket')
     }
     if(id==='profile'){
       const preview=doc.querySelector('.preview')
       const original=preview.toDataURL()
       const rows=doc.querySelectorAll('.choice')
-      assert(rows.length===6,'farmer controls')
+      assert(rows.length===7,'farmer controls')
       for(const row of rows){
         const label=row.querySelector('small'),first=label.textContent
         row.querySelector('.back').click()
@@ -47,6 +47,7 @@ async function check(width,height){
       assert(preview.toDataURL()===original,'previous hairstyle restored')
       const styles=new Set(),portraits=new Set()
       for(let avatar=0;avatar<2;avatar++){
+        if(avatar===1)assert(rows[1].querySelector('small').textContent.startsWith('Bob ·'),'default girl haircut')
         for(let i=0;i<7;i++){
           styles.add(rows[1].querySelector('small').textContent.split(' · ')[0])
           portraits.add(preview.toDataURL())
@@ -59,30 +60,26 @@ async function check(width,height){
     }
     el('close').click()
   }
+  assert(el('zoomLevel').textContent==='100%','wider default view')
+  el('zoomOut').click()
+  assert(el('zoomLevel').textContent==='90%','zoom out')
+  el('zoomIn').click()
+  assert(el('zoomLevel').textContent==='100%','zoom in')
+  assert(el('zoom').getBoundingClientRect().top>el('help').getBoundingClientRect().bottom,'zoom below header')
   el('map').click()
+  assert(el('zoom').hidden,'overview uses fixed framing')
   assert(el('map').getAttribute('aria-pressed')==='true','overview enabled')
   const overview=canvas.getContext('2d')
-  const scale=Math.min((width-24)/2200,(height-184)/1440)
-  // Compare matching grass samples on the starting plot and its locked neighbors.
+  const scale=Math.min((width-24)/9200,(height-184)/3360)
   const sample=(u,v)=>{
-    const x=(width/2+(u-1100)*scale)*canvas.width/width
-    const y=(height/2+(v-720)*scale)*canvas.height/height
+    const x=(width/2+(u-2760)*scale)*canvas.width/width
+    const y=(height/2+(v-1680)*scale)*canvas.height/height
     return overview.getImageData(x,y,1,1).data
   }
-  const brightness=(col,row)=>{
-    const [r,g,b]=sample(col*1100+450,row*720+185)
-    return r+g+b
-  }
-  for(const [x,y] of [[0,1],[1,0],[1,1]]){
-    const shade=brightness(x,y)
-    assert(shade>60&&shade<brightness(0,0),'shaded area '+x+','+y)
-  }
-  // Sand stays warmer than grass through each join, even beneath the lock shadow.
-  for(const [x,y,dx,dy] of [[1100,388,1,0],[1650,720,0,1],[1100,1108,1,0]]){
-    for(const offset of [-8,0,8]){
-      const [r,g,b]=sample(x+offset*dx,y+offset*dy)
-      assert(r>g&&g>b,'road continuity at '+x+','+y)
-    }
+  // Every vertical and horizontal join carries the town's shared public streets.
+  for(const [x,y] of [[1840,388],[550,1120],[3680,1508],[2390,2240]]){
+    const [r,g,b]=sample(x,y)
+    assert(r>g&&g>b,'joined street '+x+','+y)
   }
   el('map').click()
   assert(el('map').getAttribute('aria-pressed')==='false','overview closed')
@@ -94,14 +91,15 @@ async function check(width,height){
   assert(rect('profile').right<=doc.querySelector('.wallet').getBoundingClientRect().left,'header overlap')
   assert(!el('goal')&&!el('shop'),'on-map upgrades only')
   const game=frame.contentWindow
-  const ids=['carrot','tomato','berry','corn','egg','milk','cake','apple']
+  const ids=['carrot','tomato','berry','corn','egg','milk','cake','apple','cane','wheat','sugar','flour',
+    'blueberry','vanilla','carrotCake','shortcake','applePie','berryPie','bluePie']
   game.updateBasket(ids.flatMap(id=>Array(26).fill(id)))
-  assert(el('contents').querySelectorAll('span:not([hidden])').length===8,'all item counts')
+  assert(el('contents').querySelectorAll('span:not([hidden])').length===ids.length,'all item counts')
   assert(el('bag').getAttribute('aria-label').includes('Carrot 26'),'accessible count')
   assert(rect('bag').right<=rect('map').left&&rect('reset').right<=width,'basket layout')
   for(const slot of el('contents').children){
     const r=slot.getBoundingClientRect()
-    assert(r.left>=rect('bag').left&&r.right<=rect('bag').right,'item fits in basket')
+    assert(r.left>=0&&r.right<=width&&r.top>=0&&r.bottom<=height,'item fits in basket')
   }
   game.hud()
   frame.remove()

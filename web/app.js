@@ -26,18 +26,66 @@ $('confirmReset').onclick=()=>{
   hud()
   resetPanel.close()
 }
-const cam={overview:false},keys=new Set()
+const defaultZoom=100,minZoom=40,maxZoom=160
+const cam={overview:false,percent:defaultZoom},keys=new Set()
+function changeZoom(delta){
+  if(cam.overview||s.reveal||panel.open||resetPanel.open)return
+  cam.percent=delta?Math.max(minZoom,Math.min(maxZoom,cam.percent+delta)):defaultZoom
+  $('zoomLevel').textContent=cam.percent+'%'
+  $('zoomIn').disabled=cam.percent===maxZoom
+  $('zoomOut').disabled=cam.percent===minZoom
+  camera()
+}
+$('zoomIn').onclick=()=>changeZoom(10)
+$('zoomOut').onclick=()=>changeZoom(-10)
+$('zoomLevel').onclick=()=>changeZoom(0)
+let scrollDistance=0
+world.onwheel=e=>{
+  if(e.metaKey||e.ctrlKey||cam.overview||s.reveal)return
+  e.preventDefault()
+  if(scrollDistance*e.deltaY<0)scrollDistance=0
+  scrollDistance+=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?cam.h:1)
+  if(Math.abs(scrollDistance)>=50){
+    changeZoom(-10*Math.sign(scrollDistance))
+    scrollDistance=0
+  }
+}
 function setOverview(open){
   stop()
   cam.overview=open
+  $('sprint').hidden=$('zoom').hidden=open||!!s.reveal
   $('map').textContent=open?'Back':'Map'
   $('map').setAttribute('aria-pressed',String(open))
   camera()
   art.draw(s,cam)
 }
 $('map').onclick=()=>setOverview(!cam.overview)
-let pointer=null
-function stop(){pointer=null;keys.clear()}
+$('home').onclick=()=>{
+  stop()
+  Market.travel(s,Grove.square)
+  setOverview(false)
+}
+let pointer=null,sprintPointer=null
+const sprint=$('sprint')
+function setSprintPointer(id){
+  sprintPointer=id
+  sprint.setAttribute('aria-pressed',String(id!==null))
+}
+function stop(){
+  pointer=null
+  keys.clear()
+  if(sprintPointer!==null)setSprintPointer(null)
+}
+// A second finger can hold Sprint independently of the steering pointer.
+sprint.onpointerdown=e=>{
+  if(cam.overview||s.reveal||sprintPointer!==null||e.button!==0)return
+  sprint.setPointerCapture(e.pointerId)
+  setSprintPointer(e.pointerId)
+}
+sprint.onpointerup=sprint.onpointercancel=sprint.onlostpointercapture=e=>{
+  if(e.pointerId===sprintPointer)setSprintPointer(null)
+}
+sprint.oncontextmenu=e=>e.preventDefault()
 window.addEventListener('blur',stop)
 window.addEventListener('pagehide',save)
 document.addEventListener('visibilitychange',()=>{stop();save()})
@@ -63,27 +111,42 @@ function camera(){
   }
   // Keep the same world limits before and after every purchase.
   const border=90
-  cam.z=base
-  cam.x=follow(p.x,left-border,w/base,width+2*border)
-  cam.y=follow(p.y,top-border,h/base,height+2*border)
+  const square=Grove.square
+  const inset=Math.min(p.x-square.x,square.x+Grove.width-p.x,p.y-square.y,square.y+Grove.height-p.y)
+  const plazaScale=Math.min(base,Math.max(w/1630,Math.min(w/778,h/830)))
+  // Blend the wider square framing into the street view on the approach to a gate.
+  const blend=Math.min(1,Math.max(0,inset/260))
+  const normalScale=.64*(base+(plazaScale-base)*blend)
+  cam.z=normalScale*(cam.percent/100)
+  cam.x=follow(p.x,left-border,w/cam.z,width+2*border)
+  cam.y=follow(p.y,top-border,h/cam.z,height+2*border)
   if(!s.reveal)return
   const {index,t}=s.reveal,next=lands[index]
   const u=Math.min(1,t/.95,(5-t)/1.05),mix=u*u*(3-2*u)
   const cx=next.x+550,cy=next.y+360
-  const zoom=Math.min(base*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
-  cam.z+=(zoom-base)*mix
+  const zoom=Math.min(cam.z*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
+  cam.z+=(zoom-cam.z)*mix
   cam.x+=((cx+p.x)/2-cam.x)*mix
   cam.y+=((cy+p.y)/2-cam.y)*mix
 }
 world.onpointerdown=e=>{
-  if(cam.overview||s.reveal||pointer||e.button!==0)return
+  if(s.reveal||pointer||e.button!==0)return
+  if(cam.overview){
+    const m=Grove.locate(cam.x+(e.clientX-cam.w/2)/cam.z,cam.y+(e.clientY-cam.h/2)/cam.z)
+    if(m){
+      if(s.open.has(m.id))Market.travel(s,m)
+      else Market.visitGate(s,m)
+      setOverview(false)
+    }
+    return
+  }
   world.setPointerCapture(e.pointerId)
   pointer={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'}
 }
 world.onpointermove=e=>{
   if(pointer?.id===e.pointerId){pointer.x=e.clientX;pointer.y=e.clientY}
 }
-world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)stop()}
+world.onlostpointercapture=world.onpointerup=world.onpointercancel=e=>{if(pointer?.id===e.pointerId)pointer=null}
 world.oncontextmenu=e=>e.preventDefault()
 onkeydown=e=>{
   if(panel.open||resetPanel.open||s.reveal)return
@@ -93,6 +156,12 @@ onkeydown=e=>{
     return
   }
   if(cam.overview)return
+  if(!e.ctrlKey&&!e.metaKey&&['+','=','-','0'].includes(k)){
+    e.preventDefault()
+    changeZoom(k==='0'?0:k==='-'?-10:10)
+    return
+  }
+  if(k==='Shift'){keys.add(k);return}
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
     keys.add(k);e.preventDefault()
   }
@@ -103,7 +172,11 @@ function direction(){
     const p=pointer
     const x=p.x-(p.touch?p.ox:cam.w/2+(s.player.x-cam.x)*cam.z)
     const y=p.y-(p.touch?p.oy:cam.h/2+(s.player.y-cam.y)*cam.z)
-    return Math.hypot(x,y)<9?[0,0]:[x/cam.z,y/cam.z]
+    const length=Math.hypot(x,y)
+    if(length<9)return [0,0]
+    // Swipes specify a direction, independent of zoom and drag distance.
+    const scale=p.touch?100/length:1/cam.z
+    return [x*scale,y*scale]
   }
   const pressed=(key,alt)=>Number(keys.has(key)||keys.has(alt))
   return [100*(pressed('ArrowRight','d')-pressed('ArrowLeft','a')),100*(pressed('ArrowDown','s')-pressed('ArrowUp','w'))]
@@ -134,7 +207,7 @@ $('profile').onclick=()=>{
   section.append(preview)
   const live=artwork(preview)
   live.portrait(s.look)
-  const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt'}
+  const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt',outfit:'Outfit'}
   let refreshCut
   for(const [k,name] of Object.entries(options)){
     const el=row('',name,'')
@@ -149,7 +222,11 @@ $('profile').onclick=()=>{
       el.firstChild.hidden=!color
       if(color)el.firstChild.style.background=choices[i]
       label.textContent=(color?'':choices[i]+' · ')+(i+1)+' / '+choices.length
-      if(delta&&k==='avatar')refreshCut()
+      if(k==='cut')s.look.cuts[s.look.avatar]=i
+      if(delta&&k==='avatar'){
+        s.look.cut=s.look.cuts[i]
+        refreshCut()
+      }
       if(delta){portrait.portrait(s.look);live.portrait(s.look)}
     }
     for(const [delta,caption] of [[-1,'‹ Back'],[1,'Next ›']]){
@@ -166,21 +243,25 @@ $('profile').onclick=()=>{
 }
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
-  for(const q of s.markets.slice(0,s.count))for(const id of new Set([...q.m.crops,...q.m.products])){
+  if(s.open.size===1)row('🧺','Your basket is empty','Open Map, select a farm and stand on its gate marker to buy it.')
+  for(const q of s.markets.filter(q=>Market.active(s,q)))for(const id of q.m.products){
     const amount=Market.carried(s.player,id)
     const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
       q.m.name+' · '+q.holder[id]+' in holder · ')
     const detail=entry.querySelector('small')
     if(q.m.products.includes(id)){
       detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
-      if(id===q.m.recipe)detail.append(' · '+q.output+' baked')
+      if(id===q.m.recipe)detail.append(' · '+q.output+' ready')
     }else detail.append(q.inputs[id]+' at the bakery')
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers carry up to 10 of each item per trip to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Use Map or press M to see the entire farm. Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
-  row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
+  section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Use the tiles below the stall to equip yourself or one numbered worker at a time. The vacuum triples harvest reach. The farm car keeps that reach and adds speed.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
+  for(const m of lands.filter(m=>m.recipe)){
+    const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
+    row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
+  }
 }
 function coinIcon(icon=document.createElement('canvas')){
   icon.width=icon.height=96
@@ -221,9 +302,10 @@ function updateBasket(bag){
 }
 function hud(){
   updateBasket(s.player.bag)
-  $('map').disabled=!!s.reveal
+  $('sprint').hidden=$('zoom').hidden=cam.overview||!!s.reveal
+  $('home').disabled=$('map').disabled=!!s.reveal
   const q=Market.current(s)
-  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
+  const data={place:q.m.name,level:q.m===Grove.square?'Map · Choose a gate':!s.open.has(q.m.id)?'Stand on gate arrows':q.m.zone||'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
 let last=performance.now()
@@ -233,7 +315,7 @@ function frame(now){
   if(!cam.overview&&!panel.open&&!resetPanel.open&&!document.hidden){
     while(dt>0){
       const step=Math.min(dt,1/60)
-      Market.update(s,step,...direction())
+      Market.update(s,step,...direction(),keys.has('Shift')||sprintPointer!==null)
       if(s.reveal)stop()
       dt-=step;camera()
     }
