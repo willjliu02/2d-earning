@@ -160,7 +160,11 @@ $('profile').onclick=()=>{
       el.firstChild.hidden=!color
       if(color)el.firstChild.style.background=choices[i]
       label.textContent=(color?'':choices[i]+' · ')+(i+1)+' / '+choices.length
-      if(delta&&k==='avatar')refreshCut()
+      if(k==='cut')s.look.cuts[s.look.avatar]=i
+      if(delta&&k==='avatar'){
+        s.look.cut=s.look.cuts[i]
+        refreshCut()
+      }
       if(delta){portrait.portrait(s.look);live.portrait(s.look)}
     }
     for(const [delta,caption] of [[-1,'‹ Back'],[1,'Next ›']]){

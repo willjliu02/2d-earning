@@ -76,7 +76,12 @@ const Market = (() => {
     save=migrate(save||{})
     const player=actor(fountain.x,fountain.y+102),levels={},look={}
     for(const key of ['avatar','skin','shirts','hats','hair','outfit'])look[key]=number(save.look?.[key],style[key].length-1)
-    look.cut=number(save.look?.cut,style.cut[look.avatar].length-1)
+    // Keep the catalog order stable because older saves refer to styles by index.
+    look.cuts=style.cut.map((cuts,avatar)=>{
+      const saved=avatar===look.avatar?save.look?.cut:save.look?.cuts?.[avatar]
+      return number(saved??cuts.indexOf(avatar===1?'Bob':'Classic'),cuts.length-1)
+    })
+    look.cut=look.cuts[look.avatar]
     const open=new Set(lands.filter(m=>m===square||save.open?.includes(m.id)).map(m=>m.id))
     const s={player,levels,look,open,paid:{},money:number(save.money??200),earned:number(save.earned),
       sales:number(save.sales),markets:[],events:[],time:0}

@@ -46,6 +46,7 @@ async function check(width,height){
       assert(preview.toDataURL()===original,'previous hairstyle restored')
       const styles=new Set(),portraits=new Set()
       for(let avatar=0;avatar<2;avatar++){
+        if(avatar===1)assert(rows[1].querySelector('small').textContent.startsWith('Bob ·'),'default girl haircut')
         for(let i=0;i<7;i++){
           styles.add(rows[1].querySelector('small').textContent.split(' · ')[0])
           portraits.add(preview.toDataURL())

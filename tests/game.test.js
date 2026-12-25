@@ -247,6 +247,12 @@ test('haircut selection persists separately from color and supports old saves',(
   assert.equal(again.look.hair,2)
   assert.equal(M.create({look:{hair:2}}).look.cut,0)
 })
+test('the girl defaults to Bob without replacing an explicitly saved haircut',()=>{
+  const girl=M.create({look:{avatar:1}})
+  assert.equal(G.style.cut[1][girl.look.cut],'Bob')
+  assert.equal(G.style.cut[1][M.create().look.cuts[1]],'Bob')
+  assert.equal(M.create({look:{avatar:1,cut:0}}).look.cut,0)
+})
 test('each farmer has seven distinct, saveable hairstyles',()=>{
   assert.equal(new Set(G.style.cut.flat()).size,14)
   for(const [avatar,cuts] of G.style.cut.entries()){
