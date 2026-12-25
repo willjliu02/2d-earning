@@ -59,11 +59,11 @@ async function check(width,height){
     }
     el('close').click()
   }
-  assert(el('zoomLevel').textContent==='80%','wider default view')
+  assert(el('zoomLevel').textContent==='100%','wider default view')
   el('zoomOut').click()
-  assert(el('zoomLevel').textContent==='70%','zoom out')
+  assert(el('zoomLevel').textContent==='90%','zoom out')
   el('zoomIn').click()
-  assert(el('zoomLevel').textContent==='80%','zoom in')
+  assert(el('zoomLevel').textContent==='100%','zoom in')
   assert(el('zoom').getBoundingClientRect().top>el('help').getBoundingClientRect().bottom,'zoom below header')
   el('map').click()
   assert(el('zoom').hidden,'overview uses fixed framing')
