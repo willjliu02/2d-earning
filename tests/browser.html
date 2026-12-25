@@ -24,6 +24,7 @@ async function check(width,height){
   for(const id of ['profile','bag','help']){
     el(id).click()
     assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
+    if(id==='help')assert(doc.querySelector('section').textContent.includes('Press M or tap Map to view the full map'),'map shortcut')
     if(id==='bag'){
       assert(el('symbol').getContext('2d').getImageData(48,45,1,1).data[3]===255,'wallet coin')
       assert(doc.querySelector('section').textContent.includes('empty'),'empty starter basket')

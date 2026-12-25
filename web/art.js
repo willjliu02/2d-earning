@@ -252,7 +252,7 @@ function artwork(canvas){
       line([-34,-26,-15,-26],light,3)
       const stack=a.bag.slice(-13)
       stack.forEach((id,i)=>fruit(id,-30,-40-i*7,.64))
-      if(a.bag.length>13)text(a.bag.length,-30,-148,15,cream,ink)
+      if(!player&&a.bag.length>13)text(a.bag.length,-30,-148,15,cream,ink)
     }
   }
   function tree(t){

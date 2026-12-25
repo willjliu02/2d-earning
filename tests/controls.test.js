@@ -207,3 +207,13 @@ test('zoom adjusts the gameplay viewport and preserves the overview and browser 
     assert.equal(read('cam.z'),start)
   }
 })
+test('a tall corn stack keeps its count in the basket only',()=>{
+  const {world,read,p,tick}=browser(1280,800)
+  const labels=[]
+  world.getContext('2d').fillText=value=>labels.push(String(value))
+  p.bag.push(...Array(16).fill('corn'))
+  tick()
+  assert.ok(!labels.includes('16'))
+  assert.equal(read("$('load').textContent"),'16 items')
+  assert.equal(read("$('contents').children.find(el=>!el.hidden).textContent"),'🌽 16')
+})
