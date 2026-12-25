@@ -20,7 +20,9 @@ small{display:block;font-size:13px;color:#935027;font-weight:750;margin-top:2px}
 #contents:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:16px;font-variant-numeric:tabular-nums}
 #contents span{background:#f5d996;padding:2px 6px;border-radius:10px}
 #bag>span{font-size:28px;line-height:1.15}
-#help,#close{width:54px;height:54px;border-radius:50%;justify-content:center;font-size:27px;background:#ffcf54}
+#info{font-family:Georgia,serif;font-style:italic}
+.credit{font-size:14px;font-weight:600;border-top:2px dashed #dfb679;padding-top:12px;margin-bottom:4px}
+#info,#help,#close{flex-shrink:0;padding:0;width:54px;height:54px;border-radius:50%;justify-content:center;font-size:27px;background:#ffcf54}
 .buy{background:#68ca42;color:white;text-shadow:0 2px #316721;box-shadow:inset 0 3px #c1f786,inset 0 -5px #379137,0 4px #553521,0 7px #3a391e36}
 dialog{padding:20px;width:min(440px,94vw);max-height:84dvh;overscroll-behavior:contain}
 dialog::backdrop{background:#23322287;backdrop-filter:blur(4px)}
@@ -38,7 +40,7 @@ p{font-size:16px;line-height:1.55}
  #profile{padding:4px 8px 4px 4px;gap:5px}
  #face{width:38px;height:38px}
  small{font-size:11px}
- #help{height:40px;width:40px;font-size:20px}
+ #info,#help{height:40px;width:40px;font-size:20px}
  .wallet{min-width:70px;font-size:16px;gap:4px;padding:6px}
  #bag{gap:4px;padding:7px 8px}
  #contents:not([hidden]){font-size:14px;gap:3px}
