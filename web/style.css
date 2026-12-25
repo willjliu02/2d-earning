@@ -16,9 +16,9 @@ small{display:block;font-size:13px;color:#935027;font-weight:750;margin-top:2px}
 .wallet{min-width:118px;font-size:23px;justify-content:space-between}
 .coin{width:1.3em;height:1.3em;vertical-align:middle}
 #bag{min-width:0;flex-wrap:wrap;justify-content:center;row-gap:4px}
-#load,#contents span{white-space:nowrap}
+#load,#contents>span{white-space:nowrap}
 #contents:not([hidden]){display:flex;flex-wrap:wrap;justify-content:center;gap:4px 10px;font-size:16px;font-variant-numeric:tabular-nums}
-#contents span{background:#f5d996;padding:2px 6px;border-radius:10px}
+#contents>span{background:#f5d996;padding:2px 6px;border-radius:10px}
 #bag>span{font-size:28px;line-height:1.15}
 #info{font-family:Georgia,serif;font-style:italic}
 .credit{font-size:14px;font-weight:600;border-top:2px dashed #dfb679;padding-top:12px;margin-bottom:4px}
@@ -31,6 +31,7 @@ h2{margin:0;font-size:25px}
 #close{width:40px;height:40px;padding:0}
 .row{padding:14px 0;border-bottom:2px dashed #dfb679;font-size:16px}
 .row:last-child{border:0}
+.flower{width:1.25em;height:1.25em;vertical-align:middle}
 .row>span{font-size:26px}
 .row>div{flex:1}
 .row button{padding:8px 10px;border-radius:14px;white-space:nowrap}
@@ -44,7 +45,7 @@ p{font-size:16px;line-height:1.55}
  .wallet{min-width:70px;font-size:16px;gap:4px;padding:6px}
  #bag{gap:4px;padding:7px 8px}
  #contents:not([hidden]){font-size:14px;gap:3px}
- #contents span{padding:1px 4px}
+ #contents>span{padding:1px 4px}
  #map,#reset{padding-inline:10px}
  #bag>span{font-size:22px}
 }

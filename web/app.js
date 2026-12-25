@@ -191,7 +191,8 @@ function row(icon,name,detail){
   const el=document.createElement('div')
   el.className='row'
   el.innerHTML='<span></span><div><b></b><small></small></div>'
-  el.firstChild.textContent=icon
+  if(typeof icon==='string')el.firstChild.textContent=icon
+  else el.firstChild.append(icon)
   el.querySelector('b').textContent=name
   el.querySelector('small').textContent=detail
   section.append(el)
@@ -252,7 +253,7 @@ $('bag').onclick=()=>{
   if(s.open.size===1)row('🧺','Your basket is empty','Open Map, select a farm and stand on its gate marker to buy it.')
   for(const q of s.markets.filter(q=>Market.active(s,q)))for(const id of q.m.products){
     const amount=Market.carried(s.player,id)
-    const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
+    const entry=row(itemIcon(items[id]),items[id].name+' '+amount+'/'+Market.capacity(s),
       q.m.name+' · '+q.holder[id]+' in holder · ')
     const detail=entry.querySelector('small')
     detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
@@ -274,8 +275,19 @@ $('help').onclick=()=>{
   section.append(guide)
   for(const m of lands.filter(m=>m.recipe)){
     const id=m.recipe
-    row(items[id].icon,'1 × '+items[id].name,formula(id,true))
+    row(itemIcon(items[id]),'1 × '+items[id].name,formula(id,true))
   }
+}
+function itemIcon(item){
+  if(!item.flower)return item.icon
+  const icon=document.createElement('canvas')
+  icon.width=icon.height=80
+  icon.className='flower'
+  icon.setAttribute('aria-hidden','true')
+  artwork(icon).vanillaFlower(40,41,1.8)
+  const label=document.createElement('span')
+  label.append(icon,item.icon)
+  return label
 }
 function coinIcon(icon=document.createElement('canvas')){
   icon.width=icon.height=96
@@ -293,7 +305,7 @@ const basketSlots=Object.entries(items).map(([id,item])=>{
   slot.title=item.name
   slot.hidden=true
   $('contents').append(slot)
-  return {id,item,slot,count:0}
+  return {id,item,slot,icon:itemIcon(item),count:0}
 })
 let lastBag
 function updateBasket(bag){
@@ -306,7 +318,8 @@ function updateBasket(bag){
     if(entry.count===count)continue
     entry.count=count
     entry.slot.hidden=!count
-    entry.slot.textContent=count?entry.item.icon+' '+count:''
+    entry.slot.replaceChildren()
+    if(count)entry.slot.append(entry.icon,' '+count)
   }
   const total=bag.length+(bag.length===1?' item':' items')
   $('load').textContent=total

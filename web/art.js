@@ -46,9 +46,29 @@ function artwork(canvas){
     oval(x,y,5*k,11*k,'#55bf42','#246737',1.6,a)
     oval(x-1,y-2,2*k,7*k,'#b4e956',null,0,a)
   }
+  function vanillaFlower(x,y,k=1){
+    at(x,y,()=>{
+      // A curved vanilla stem and five pointed orchid petals.
+      c.beginPath();c.moveTo(0,-4);c.quadraticCurveTo(10,6,-6,18)
+      paint(null,ink,6);paint(null,'#ad6839',3)
+      at(0,-5,()=>{
+        for(let i=0;i<5;i++){
+          c.rotate(2*Math.PI/5)
+          c.beginPath();c.moveTo(0,1)
+          c.bezierCurveTo(-8,-4,-6,-12,0,-16)
+          c.bezierCurveTo(6,-12,8,-4,0,1)
+          paint('#fffefa','#765038',1.6)
+          line([0,-3,0,-10],'#ede3ce',1.5)
+        }
+        oval(0,2,5,6,'#ffeb96','#b46b27',1.5)
+        oval(0,1,2.5,3,'#da8727')
+      })
+    },k)
+  }
   function fruit(id,x,y,k=1){
     at(x,y,()=>{
-      if(id==='carrot'){
+      if(id==='vanilla')vanillaFlower(0,0)
+      else if(id==='carrot'){
         c.rotate(.43)
         c.beginPath();c.moveTo(-11,-3);c.bezierCurveTo(-12,-18,13,-17,11,-3)
         c.quadraticCurveTo(4,22,0,20);c.quadraticCurveTo(-5,20,-11,-3)
@@ -107,7 +127,8 @@ function artwork(canvas){
         box(-16,-6,32,20,4,items[id].icing?items[id].color:'#f4b556',ink)
         line([-14,4,14,4],cream,4)
         box(-17,-11,34,10,5,items[id].icing||'#fffaf5',ink)
-        oval(0,-14,6,5,items[id].color,ink)
+        if(items[id].flower)vanillaFlower(0,-13,.49)
+        else oval(0,-14,6,5,items[id].color,ink)
       }else if(id==='tomato'||id==='berry'||id==='apple'){
         oval(0,0,15,14,'#c43028','#822d24')
         oval(-2,-3,12,10,items[id].color)
@@ -481,12 +502,12 @@ function artwork(canvas){
         const x=sites[i*3+j].x-b.x
         oval(x,y+5,22,7,'#72371e')
         if(source==='stalk'||source==='vine'){
-          line([x,y+6,x,y-30],'#306b2f',4)
+          line([x,y+6,x,y-30],b.id==='vanilla'?wood:'#306b2f',4)
           for(const h of [-1,1])leaf(x+h*10,y-18,h*.95,1.1)
         }
         if(source==='bush')oval(x,y-5,23,14,'#4eac36','#266c3a')
         for(const h of [-1,1])leaf(x+h*13,y-3,h*1.1,.96)
-        if(sites[i*3+j].ready)fruit(b.id,x,y-(source==='stalk'?13:6),1.04)
+        if(sites[i*3+j].ready)fruit(b.id,x,y-(b.id==='vanilla'?15:source==='stalk'?13:6),1.04)
       }
     }
     if(source==='hen'||source==='cow')return
@@ -860,7 +881,7 @@ function artwork(canvas){
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
       if(u){
-        const msg=u.missing?.length?'Needs '+u.missing.map(id=>Grove.recipes[u.land.recipe].inputs[id]+'×'+items[id].icon).join(' '):(u.owner?u.owner+' · ':'')+u.name+' · '+(u.cost-(s.paid[u.key]||0))
+        const msg=u.missing?.length?'Needs '+u.missing.map(id=>Grove.recipes[u.land.recipe].inputs[id]+'×'+(items[id].icon||items[id].name)).join(' '):(u.owner?u.owner+' · ':'')+u.name+' · '+(u.cost-(s.paid[u.key]||0))
         text(msg,p.x,p.y-154,19,cream,ink)
       }
     }
@@ -885,5 +906,5 @@ function artwork(canvas){
     const dx=touch.x-touch.ox,dy=touch.y-touch.oy,k=Math.min(1,40/Math.hypot(dx,dy))
     oval(touch.ox+dx*k,touch.oy+dy*k,18,18,'#ffffffca',ink)
   }
-  return {prepare,draw,portrait,joystick,coin}
+  return {prepare,draw,portrait,joystick,coin,vanillaFlower}
 }

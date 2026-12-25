@@ -9,7 +9,7 @@ const Grove = (() => {
     milk:{name:'Milk',icon:'🥛',price:8,seconds:4,source:'cow'},
     apple:{name:'Apple',icon:'🍎',price:21,seconds:5,source:'tree',color:'#f53534'},
     blueberry:{name:'Blueberry',icon:'🫐',price:9,seconds:5,source:'bush'},
-    vanilla:{name:'Vanilla bean',icon:'🌼',price:7,seconds:5,source:'vine'},
+    vanilla:{name:'Vanilla flower',icon:'',flower:true,price:7,seconds:5,source:'vine'},
     cane:{name:'Sugar cane',icon:'🎋',price:5,seconds:3,source:'stalk'},
     wheat:{name:'Wheat',icon:'🌾',price:5,seconds:3,source:'stalk'},
     cocoa:{name:'Cocoa bean',icon:'🫘',price:7,seconds:4,source:'tree'},
@@ -21,7 +21,7 @@ const Grove = (() => {
     flour:{name:'Flour',icon:'🛍️',price:14},
     carrotCake:{name:'Carrot cake',icon:'🥕🍰',price:68,color:'#ed9039'},
     shortcake:{name:'Strawberry shortcake',icon:'🍓🍰',price:76,color:'#f66f83'},
-    cake:{name:'Vanilla cake',icon:'🌼🍰',price:82,color:'#ffda69'},
+    cake:{name:'Vanilla cake',icon:'🍰',flower:true,price:82,color:'#ffda69'},
     applePie:{name:'Apple pie',icon:'🍎🥧',price:60,color:'#e54831'},
     berryPie:{name:'Strawberry pie',icon:'🍓🥧',price:57,color:'#f04e74'},
     bluePie:{name:'Blueberry pie',icon:'🫐🥧',price:56,color:'#6657bb'}
