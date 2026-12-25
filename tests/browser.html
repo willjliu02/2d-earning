@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>Market Grove browser test</title>
+<title>Flour Fields browser test</title>
 <body>
 <script>
 async function check(width,height){
@@ -21,9 +21,15 @@ async function check(width,height){
   for(let i=0;i<data.length;i+=400)colors.add(data[i]*65536+data[i+1]*256+data[i+2])
   assert(colors.size>30,'painted canvas')
   assert(el('place').textContent==='Town Square'&&el('money').textContent==='200','HUD')
-  for(const id of ['profile','bag','help']){
+  assert(doc.title==='Flour Fields','game title')
+  assert(el('info').getBoundingClientRect().right<=width,'info button fits')
+  for(const id of ['profile','bag','info','help']){
     el(id).click()
     assert(el('panel').open&&doc.querySelector('section').childElementCount>0,id)
+    if(id==='info'){
+      const text=el('panel').textContent
+      assert(text.includes('Flour Fields')&&text.includes('Township by Playrix')&&text.includes('independent game'),'inspiration credit')
+    }
     if(id==='help')assert(doc.querySelector('section').textContent.includes('Press M or tap Map to view the full map'),'map shortcut')
     if(id==='help'){
       const recipes=doc.querySelector('section').textContent

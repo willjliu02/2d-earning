@@ -16,7 +16,7 @@ import SwiftUI
 import WebKit
 
 @main
-struct MarketGroveApp: App {
+struct FlourFieldsApp: App {
     var body: some Scene {
         WindowGroup {
             FarmView()

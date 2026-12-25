@@ -265,3 +265,15 @@ test('Sprint works with a second finger, never stacks with Shift and releases in
   sprint.onpointerup({pointerId:3});check(1)
   read("stop()");check(0)
 })
+test('info credits Township and pauses movement until closed',()=>{
+  const {read,p,tick,sandbox}=browser(390,844)
+  read("section.replaceChildren=()=>{}; $('info').onclick()")
+  assert.ok(read('panel.open'))
+  assert.match(read('section.innerHTML'),/Township.*by Playrix/)
+  assert.match(read('section.innerHTML'),/independent game/)
+  const x=p.x
+  const right=()=>sandbox.onkeydown({key:'ArrowRight',preventDefault(){}})
+  right();tick();assert.equal(p.x,x)
+  read("$('close').onclick()")
+  right();tick();assert.ok(p.x>x)
+})

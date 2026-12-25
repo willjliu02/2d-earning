@@ -25,17 +25,17 @@
   buildPhases = (A10000000000000000000013,A10000000000000000000014,A10000000000000000000015);
   buildRules = ();
   dependencies = ();
-  name = MarketGrove;
-  productName = MarketGrove;
+  name = FlourFields;
+  productName = FlourFields;
   productReference = A10000000000000000000011;
   productType = "com.apple.product-type.application";
  };
  A10000000000000000000006 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
  A10000000000000000000007 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0; }; name = Release; };
- A10000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketGrove.swift; sourceTree = "<group>"; };
+ A10000000000000000000008 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlourFields.swift; sourceTree = "<group>"; };
  A10000000000000000000009 = {isa = PBXFileReference; lastKnownFileType = text.html; path = ../index.html; sourceTree = "<group>"; };
  A10000000000000000000010 = {isa = PBXFileReference; lastKnownFileType = folder; path = ../web; sourceTree = "<group>"; };
- A10000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = MarketGrove.app; sourceTree = BUILT_PRODUCTS_DIR; };
+ A10000000000000000000011 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = FlourFields.app; sourceTree = BUILT_PRODUCTS_DIR; };
  A10000000000000000000012 = {isa = XCConfigurationList; buildConfigurations = (A10000000000000000000016,A10000000000000000000017); defaultConfigurationName = Release; };
  A10000000000000000000013 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A10000000000000000000018); runOnlyForDeploymentPostprocessing = 0; };
  A10000000000000000000014 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
@@ -43,21 +43,23 @@
  A10000000000000000000016 = {isa = XCBuildConfiguration; buildSettings = {
     CODE_SIGN_STYLE = Automatic;
     GENERATE_INFOPLIST_FILE = YES;
+    INFOPLIST_KEY_CFBundleDisplayName = "Flour Fields";
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
     PRODUCT_BUNDLE_IDENTIFIER = me.willjliu.MarketGrove;
-    PRODUCT_NAME = MarketGrove;
+    PRODUCT_NAME = FlourFields;
     TARGETED_DEVICE_FAMILY = "1,2";
  }; name = Debug; };
  A10000000000000000000017 = {isa = XCBuildConfiguration; buildSettings = {
     CODE_SIGN_STYLE = Automatic;
     GENERATE_INFOPLIST_FILE = YES;
+    INFOPLIST_KEY_CFBundleDisplayName = "Flour Fields";
     INFOPLIST_KEY_UILaunchScreen_Generation = YES;
     INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
     INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
     PRODUCT_BUNDLE_IDENTIFIER = me.willjliu.MarketGrove;
-    PRODUCT_NAME = MarketGrove;
+    PRODUCT_NAME = FlourFields;
     TARGETED_DEVICE_FAMILY = "1,2";
  }; name = Release; };
  A10000000000000000000018 = {isa = PBXBuildFile; fileRef = A10000000000000000000008; };
