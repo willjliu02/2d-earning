@@ -748,21 +748,10 @@ function artwork(canvas){
     })
     if(!preview)for(const u of Market.pads(s,q))pad(s,u)
     if(m.baker)processing(q,preview?0:s.time)
-    const staff=preview?[]:[...q.workers,q.cashier].filter(Boolean)
-    function drawWorker(a){
-      const slot=q.workers.indexOf(a)
-      const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:slot?2:3,hair:2,hats:1}
-      at(a.x,a.y,()=>{
-        at(0,0,()=>person(a,look))
-        if(a!==q.cashier){
-          const x=slot?29:-29
-          oval(x,-73,12,12,'#5d4938',cream,2)
-          text(slot+1,x,-73,15,cream)
-        }
-      },.92)
-    }
+    const local=Grove.recipes[m.recipe]?.porterInputs?[]:q.workers
+    const staff=preview?[]:[...local,q.cashier].filter(Boolean)
     const rear=a=>a.y<=m.stand.y+16
-    for(const a of staff)if(rear(a))drawWorker(a)
+    for(const a of staff)if(rear(a))drawWorker(q,a)
     if(behind===q)farmer()
     // Draw opaque stall pieces over the farmer, leaving the open gaps visible.
     at(m.stand.x,m.stand.y,()=>stand(q))
@@ -791,13 +780,27 @@ function artwork(canvas){
       if(n)text(q.cash,0,-40-n*5,21,cream,ink)
     })
     if(preview)return
-    for(const a of staff)if(!rear(a))drawWorker(a)
+    for(const a of staff)if(!rear(a))drawWorker(q,a)
+  }
+  function drawWorker(q,a){
+    const slot=q.workers.indexOf(a)
+    const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:slot?2:3,hair:2,hats:1}
+    at(a.x,a.y,()=>{
+      at(0,0,()=>person(a,look))
+      if(a!==q.cashier){
+        const x=slot?29:-29
+        oval(x,-73,12,12,'#5d4938',cream,2)
+        text(slot+1,x,-73,15,cream)
+      }
+    },.92)
   }
   const fadeStart=1.65
   function people(s,x,y,w,h){
     const onScreen=a=>Math.abs(a.x-x)<w/2+110&&Math.abs(a.y-y)<h/2+170
     for(const a of s.neighbors)if(!a.inside&&onScreen(a))at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:a.n%5,hair:1,hats:2}),.82)
     for(const q of s.markets){
+      // Traveling porters can be on screen even when their home mill is not.
+      if(Grove.recipes[q.m.recipe]?.porterInputs)for(const w of q.workers)if(onScreen(w))drawWorker(q,w)
       if(q.chef&&onScreen(q.chef))at(q.chef.x,q.chef.y,()=>person(q.chef,{outfit:2,skin:q.m.index%4,shirts:1,hair:0,hats:2}),.95)
       for(const a of [...q.line,...q.leaving]){
         if(!onScreen(a))continue

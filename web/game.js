@@ -124,12 +124,20 @@ const Market = (() => {
       if(active(s,q)){
         for(let i=0;i<3;i++)spawn(q,true)
         hire(s,q)
+        const porterInputs=recipes[m.recipe]?.porterInputs
         q.workers.forEach((w,i)=>{
           w.gear=number(old.workerGear?.[i]??legacyGear,equipment.tiers.length-1)
-          w.bag=packed(old.bags?.[i]).filter(id=>m.products.includes(id))
+          for(const id of packed(old.bags?.[i])){
+            // Finish deliveries already in transit in saves from before the role swap.
+            if(porterInputs&&id===m.recipe)holder[id]++
+            else if(porterInputs?Object.hasOwn(inputs,id):m.products.includes(id))w.bag.push(id)
+          }
         })
         if(q.cashier)q.cashier.bag=packed(old.cashierBag).filter(id=>m.products.includes(id))
-        if(q.chef)q.chef.bag=packed(old.chefBag).filter(id=>Object.hasOwn(inputs,id))
+        if(q.chef)for(const id of packed(old.chefBag)){
+          if(porterInputs&&Object.hasOwn(inputs,id))inputs[id]++
+          else if(porterInputs?id===m.recipe:Object.hasOwn(inputs,id))q.chef.bag.push(id)
+        }
       }
     }
     for(const q of s.markets)for(const u of pads(s,q)){
@@ -445,8 +453,7 @@ const Market = (() => {
     const total=bin==='output'?q.output:q[bin][id]
     return total-(q.reserved[bin+id]||0)
   }
-  function supply(s,q,dt){
-    const w=q.chef
+  function supply(s,q,w,dt){
     if(!w||follow(w,dt,390))return
     const dest={x:q.m.baker.x,y:q.m.baker.y+45}
     if(w.bag.length){
@@ -474,7 +481,8 @@ const Market = (() => {
       const from=byId(s,source(id).id)
       if(!active(s,from)||q.inputs[id]>=3*needs[id])continue
       const available=key=>key==='output'?staffOutput(s,from):free(from,id,key)
-      const bin=['holder','output','stock'].find(key=>available(key)>0)
+      const bins=recipes[from.m.recipe]?.porterInputs&&from.workers.length?['holder','stock']:['holder','output','stock']
+      const bin=bins.find(key=>available(key)>0)
       if(!bin)continue
       const amount=Math.min(available(bin),from.m.recipe?needs[id]:4,3*needs[id]-q.inputs[id])
       from.reserved[bin+id]=(from.reserved[bin+id]||0)+amount
@@ -529,9 +537,18 @@ const Market = (() => {
     }
     for(const q of s.markets){
       if(!active(s,q))continue
-      supply(s,q,dt)
+      const porterInputs=recipes[q.m.recipe]?.porterInputs
+      if(porterInputs){
+        for(const w of q.workers)supply(s,q,w,dt)
+      }else supply(s,q,q.chef,dt)
       produce(s,q,dt)
-      q.workers.forEach((w,i)=>pick(s,q,w,i,dt))
+      if(porterInputs){
+        if(q.chef.bag.length||q.workers.length&&staffOutput(s,q))pick(s,q,q.chef,0,dt)
+        else{
+          q.chef.target=null
+          arrive(q.chef,q.m,{x:q.m.baker.x,y:q.m.baker.y+45},dt)
+        }
+      }else q.workers.forEach((w,i)=>pick(s,q,w,i,dt))
       restock(s,q,dt)
       trade(s,q,dt)
     }

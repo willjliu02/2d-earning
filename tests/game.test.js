@@ -535,3 +535,41 @@ test('all four gate orientations use equal arrows, road widths and reachable pay
   }
   assert.equal(directions.size,4)
 })
+
+test('sugar porters fetch cane and the local chef delivers sugar, including after reload',()=>{
+  let s=farm({open:['grain','sugar']})
+  M.byId(s,'grain').holder.cane=2
+  run(s,30)
+  assert.equal(M.byId(s,'grain').holder.cane,2)
+  s=M.create({...M.snapshot(s),levels:{'sugar-helper':2}})
+  const mill=()=>M.byId(s,'sugar')
+  const until=condition=>{
+    for(let i=0;i<3600&&!condition();i++){
+      run(s,1/60)
+      assert.ok(!mill().chef.bag.includes('cane'))
+      assert.ok(mill().workers.every(w=>!w.bag.includes('sugar')))
+    }
+    assert.ok(condition())
+  }
+  until(()=>mill().workers[0].bag.length)
+  assert.ok(M.dist(mill().workers[0],M.byId(s,'grain').m.holder)<3)
+  assert.equal(M.byId(s,'grain').holder.cane,0)
+  s=M.create(M.snapshot(s))
+  assert.deepEqual(mill().workers[0].bag,['cane','cane'])
+  until(()=>mill().chef.bag.length)
+  assert.ok(M.dist(mill().chef,mill().m.shelf)<=M.pickupRadius)
+  s=M.create(M.snapshot(s))
+  assert.deepEqual(mill().chef.bag,['sugar'])
+  until(()=>mill().holder.sugar===2)
+  assert.equal(mill().stock.sugar,0)
+})
+
+test('old sugar mill cargo is delivered once when roles change',()=>{
+  const s=farm({open:['grain','sugar'],levels:{'sugar-helper':1},
+    markets:{sugar:{bags:[['sugar']],chefBag:['cane']}}})
+  const q=M.byId(M.create(M.snapshot(s)),'sugar')
+  assert.equal(q.inputs.cane,1)
+  assert.equal(q.holder.sugar,1)
+  assert.deepEqual(q.chef.bag,[])
+  assert.deepEqual(q.workers[0].bag,[])
+})

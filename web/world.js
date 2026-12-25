@@ -33,7 +33,7 @@ const Grove = (() => {
   const cocoaCake=bar=>({name:'Bakery',inputs:{[bar]:1,egg:1,sugar:1,flour:1},seconds:4})
   const recipes={chocolate:chocolate(1,2),darkChocolate:chocolate(3,1),
     chocolateCake:cocoaCake('chocolate'),darkCake:cocoaCake('darkChocolate'),
-    sugar:mill('cane'),flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
+    sugar:{...mill('cane'),porterInputs:true},flour:mill('wheat'),cake:cake('vanilla'),shortcake:cake('berry'),
     carrotCake:cake('carrot'),applePie:pie('apple'),berryPie:pie('berry'),bluePie:pie('blueberry')}
   const farm=(id,name,col,row,crops)=>({id,name,col,row,crops,cost:200})
   const shop=(recipe,name,col,row,cost)=>({id:recipe,name,col,row,recipe,crops:[],cost})
