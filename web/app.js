@@ -97,7 +97,7 @@ function camera(){
   const plazaScale=Math.min(base,Math.max(w/1630,Math.min(w/778,h/830)))
   // Blend the wider square framing into the street view on the approach to a gate.
   const blend=Math.min(1,Math.max(0,inset/260))
-  const normalScale=.8*(base+(plazaScale-base)*blend)
+  const normalScale=.64*(base+(plazaScale-base)*blend)
   cam.z=normalScale*(cam.percent/100)
   cam.x=follow(p.x,left-border,w/cam.z,width+2*border)
   cam.y=follow(p.y,top-border,h/cam.z,height+2*border)
