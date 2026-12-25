@@ -6,7 +6,9 @@ A small illustrated farm market for the web and iOS. All sprites are drawn local
 
 Open `index.html` or serve the folder with `python3 -m http.server 8000 --bind 127.0.0.1`. Hold the mouse toward a destination, use WASD or arrows, or touch and drag to walk.
 
-A new farmer starts by the fountain with 200 coins. Stand still on a green sign to open a garden. If you change your mind before the first purchase, stop on another starter sign to redirect the deposit. After the reveal, step off and return to Visit. Tap Square to come home. Tap Map or press M to inspect the town and select an open parcel for fast travel. Roads remain open around locked businesses.
+The camera starts at 80%. Use the + and − buttons, keyboard or mouse wheel to adjust the view between 40% and 160%. Tap the percentage or press 0 to restore 80%. The overview always fits the entire town.
+
+A new farmer starts by the fountain with 200 coins. Follow the direction signs to a garden gate, or tap Map (M) and select a locked plot to visit its nearest entrance for free. Stand on the gold arrows to pay and step away to pause. Every entrance to a plot shares the same balance. Before your first purchase you can redirect a partial deposit by standing at another starter garden. After the reveal, walk through the gate. Tap an open plot on Map to travel there or Square to come home. Public streets remain accessible.
 
 | Business | Goods | Opening cost |
 | --- | --- | --- |
@@ -20,7 +22,7 @@ A new farmer starts by the fountain with 200 coins. Stand still on a green sign 
 | Cake-ville | Vanilla cake, carrot cake or strawberry shortcake | 460–520 each |
 | Pie-town | Apple, strawberry or blueberry pie | 390–430 each |
 
-Every dessert uses one sugar, one flour and one of its named crops. Cakes also use one egg and one milk. Open all ingredient suppliers to enable a processing business. Stand on a gray sign for missing ingredients or tap **?** for the recipe directory.
+Every dessert uses one sugar, one flour and one of its named crops. Cakes also use one egg and one milk. Open all ingredient suppliers to enable a processing business. Stand at a gray gate for missing ingredients or tap **?** for the recipe directory.
 
 Walk near each crop and carry it to the matching stall. Only the player collects coins from the register. Each product starts with ten basket slots. Shop deposits and pickups move one unit at a time. Each garden expansion doubles the planted area, up to eight beds and 96 harvest spots per crop. The vacuum and farm car increase collection range and speed for you and your pickers. Animals require closer contact. The car also increases travel speed.
 
@@ -30,7 +32,7 @@ Tap the portrait to customize the farmer, including overalls, a suit, a baker's 
 
 ## Extend the game
 
-- Use permanent map IDs in `web/world.js`. Add ingredients and recipes to the catalog, assign each sale product one source and give new districts unique grid coordinates. Configure sign placement in `Market.pads` and preserve walking lanes through the plot layout.
+- Use permanent map IDs in `web/world.js`. Add ingredients and recipes to the catalog, assign each sale product one source and give new districts unique grid coordinates. Each neighbor creates a gate in `Grove.generate`. Configure directional signs in `web/art.js` and preserve walking lanes through the plot layout.
 - `web/game.js` runs the economy, site growth, customer and supplier routes, payments and save migration. Recipes automatically determine purchase prerequisites.
 - `web/art.js` prepares the shared landscape and locked previews, then draws active plots, people, equipment and transfers. `web/app.js` handles camera transitions, controls and dialogs.
 

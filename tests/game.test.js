@@ -83,7 +83,7 @@ test('pads require stopping, save partial funds, and charge one tier per visit',
 function buy(s,id){
   const square=M.byId(s,'square')
   M.travel(s,square.m)
-  const u=pad(s,'open-'+id,square.m.index)
+  const u=pad(s,'open-'+id,M.byId(s,id).m.index)
   run(s,8.5)
   assert.ok(s.open.has(id))
   assert.equal(s.player.x,u.x)
@@ -93,7 +93,7 @@ test('every starter is independent, costs 200 and gets a staggered reveal',()=>{
   for(const m of G.lands.filter(m=>m.crops.length)){
     const s=M.create(),q=M.byId(s,m.id)
     assert.equal(M.current(s).m,G.square);assert.equal(s.money,200)
-    const u=pad(s,'open-'+m.id,G.square.index)
+    const u=pad(s,'open-'+m.id,m.index)
     run(s,3.4);assert.equal(s.open.size,2);assert.equal(s.money,0)
     run(s,1.9,1);assert.equal(q.line.length,0)
     run(s,.4,1);assert.equal(q.line.length,1)
@@ -107,8 +107,8 @@ test('every starter is independent, costs 200 and gets a staggered reveal',()=>{
 })
 test('first deposit can be redirected and recipe signs wait for suppliers',()=>{
   const s=M.create()
-  pad(s,'open-applePie',G.square.index);run(s,5);assert.equal(s.money,200)
-  pad(s,'open-hen',G.square.index);run(s,1);assert.ok(s.money<200)
+  pad(s,'open-applePie',M.byId(s,'applePie').m.index);run(s,5);assert.equal(s.money,200)
+  pad(s,'open-hen',M.byId(s,'hen').m.index);run(s,1);assert.ok(s.money<200)
   buy(s,'grain');assert.equal(s.money,0)
   s.money=260;buy(s,'flour')
   assert.deepEqual(M.missing(s,M.byId(s,'applePie').m),['apple','sugar'])
@@ -285,7 +285,7 @@ test('cashier loads the starting allowance per product and delivers partial load
 test('locked businesses stay inactive and cannot be entered from public streets',()=>{
   const s=M.create()
   for(const q of s.markets.filter(q=>q.m!==G.square)){
-    assert.deepEqual(M.pads(s,q),[])
+    assert.ok(M.pads(s,q).every(u=>u.land===q.m))
     assert.equal(G.walkable(q.m.entry.x,q.m.entry.y,s.open),false)
     assert.equal(G.walkable(q.m.x+50,q.m.y+388,s.open),true)
     M.travel(s,q.m);assert.equal(M.current(s).m,G.square)
@@ -372,5 +372,50 @@ test('outfits persist and switch independently of avatar and hair',()=>{
   for(const outfit of G.style.outfit.keys()){
     const s=M.create({look:{avatar:1,cut:3,outfit}})
     assert.deepEqual(M.create(M.snapshot(s)).look,s.look)
+  }
+})
+
+test('no land is sold at the fountain and each gate opens into its own parcel',()=>{
+  const s=M.create()
+  assert.deepEqual(M.pads(s,M.current(s)),[])
+  for(const [dx,dy] of [[0,206],[230,-206],[-243,0]]){
+    place(s,{x:G.fountain.x+dx,y:G.fountain.y+dy})
+    run(s,4)
+  }
+  assert.equal(s.money,200)
+  for(const q of s.markets.filter(q=>q.m!==G.square)){
+    const pads=M.pads(s,q)
+    assert.equal(pads.length,q.m.paths.length)
+    for(const u of pads){
+      place(s,u)
+      assert.equal(M.current(s),q)
+      const inside={x:u.rail.x-10*u.dx,y:u.rail.y-10*u.dy}
+      assert.equal(G.walkable(inside.x,inside.y,s.open),false)
+      assert.equal(G.walkable(inside.x,inside.y,new Set([q.m.id])),true)
+    }
+    M.visitGate(s,q.m)
+    run(s,.8)
+    assert.equal(s.money,200)
+  }
+})
+test('deposits follow the land across gates and reloads, then all its entrances open',()=>{
+  let s=M.create()
+  const m=G.lands[0],gates=M.pads(s,s.markets[0])
+  place(s,gates[0]);run(s,1)
+  const paid=s.paid['open-meadow']
+  assert.ok(paid>0&&paid<200)
+  s=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  assert.equal(s.paid['open-meadow'],paid)
+  const other=gates[1]
+  place(s,other);run(s,9)
+  assert.equal(s.money,0)
+  assert.equal(s.open.size,2)
+  assert.ok(M.pads(s,s.markets[0]).every(u=>!u.land))
+  assert.equal(s.player.x,other.x)
+  assert.equal(s.player.y,other.y)
+  for(const u of gates){
+    place(s,u);run(s,.6,-u.dx,-u.dy)
+    assert.equal(M.current(s).m,m)
+    assert.ok(!G.street(m,s.player.x,s.player.y))
   }
 })

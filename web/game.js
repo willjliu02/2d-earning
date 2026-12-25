@@ -126,7 +126,7 @@ const Market = (() => {
       }
     }
     for(const q of s.markets)for(const u of pads(s,q)){
-      if(!u.travel)s.paid[u.key]=number(save.paidPads?.[u.key],u.cost-1)
+      s.paid[u.key]=number(save.paidPads?.[u.key],u.cost-1)
     }
     s.neighbors=G.homes.map((h,n)=>({...actor(h.x,h.y),n,delay:n*.73}))
     return s
@@ -148,13 +148,11 @@ const Market = (() => {
   }
   function pads(s,q){
     const {m}=q,list=[]
-    if(m===square)return lands.filter(l=>l!==square).map(l=>{
-      const outer=!!l.recipe&&l.cost>260
-      const dx=l.col-1,dy=l.row-1
-      return {x:fountain.x+dx*(outer?337:dy?230:243),y:fountain.y+dy*(outer?172:206),
-        key:'open-'+l.id,name:l.name,cost:l.cost,land:l,travel:s.open.has(l.id),missing:missing(s,l)}
-    })
-    if(!active(s,q))return []
+    if(m===square)return []
+    if(!s.open.has(m.id)){
+      const needs=missing(s,m)
+      return m.gates.map(g=>({...g,key:'open-'+m.id,name:m.name,cost:m.cost,land:m,missing:needs}))
+    }
     for(const u of upgrades){
       if(m.recipe&&u.id==='garden')continue
       const key=u.local?m.id+'-'+u.id:u.id,n=s.levels[key]
@@ -169,18 +167,25 @@ const Market = (() => {
     Object.assign(s.player,dest,{walking:false})
     s.funding=null
   }
+  function visitGate(s,m){
+    if(s.reveal||s.open.has(m.id)||!m.gates.length)return
+    const g=m.gates.reduce((a,b)=>dist(a,s.player)<dist(b,s.player)?a:b)
+    // Arrive beside the marker. Viewing a gate must never start a purchase.
+    Object.assign(s.player,{x:g.x+Math.abs(g.dy)*116,y:g.y+Math.abs(g.dx)*116,walking:false})
+    s.funding=null
+  }
+  function onPad(p,u){
+    const x=Math.abs(p.x-u.x),y=Math.abs(p.y-u.y)
+    if(!u.land)return x<53&&y<30
+    return u.dx?x<=u.depth/2&&y<=44:y<=u.depth/2&&x<=44
+  }
   function fund(s,q,dt){
     const p=s.player
-    const u=pads(s,q).find(v=>Math.abs(v.x-p.x)<(v.land?88:53)&&Math.abs(v.y-p.y)<(v.land?40:30))
+    const u=pads(s,q).find(v=>onPad(p,v))
     if(!u){s.funding=null;return}
     if(!s.funding||s.funding.key!==u.key)s.funding={key:u.key,dwell:0,credit:0}
     const f=s.funding
     if(f.done||p.walking||u.missing?.length){f.dwell=0;return}
-    if(u.travel){
-      f.dwell+=dt
-      if(f.dwell>.4)travel(s,u.land)
-      return
-    }
     // The first purchase cannot strand a player with deposits split between gardens.
     if(s.open.size===1&&f.dwell===0)for(const k of Object.keys(s.paid)){
       if(k!==u.key&&k.startsWith('open-')){s.money+=s.paid[k];delete s.paid[k]}
@@ -192,7 +197,7 @@ const Market = (() => {
     while(f.credit>=1&&s.money){
       f.credit--;s.money--
       s.paid[u.key]=(s.paid[u.key]||0)+1
-      fly(s,'cash',wallet(s),{x:u.x,y:u.y+46})
+      fly(s,'cash',wallet(s),u.land?u.rail:{x:u.x,y:u.y+46})
       if(s.paid[u.key]<u.cost)continue
       delete s.paid[u.key]
       f.done=true
@@ -497,6 +502,6 @@ const Market = (() => {
       trade(s,q,dt)
     }
   }
-  return {create,snapshot,pickupRadius,wallet,current,capacity,carried,plots,price,byId,active,travel,radius,missing,pads,update,dist,level}
+  return {create,snapshot,pickupRadius,wallet,current,capacity,carried,plots,price,byId,active,travel,visitGate,radius,missing,pads,update,dist,level}
 })()
 if(typeof module!=='undefined') module.exports=Market

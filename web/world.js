@@ -61,6 +61,7 @@ const Grove = (() => {
     const u=smooth(x-i),v=smooth(y-j),at=(a,b)=>random(seed+a+b*1543)
     return (1-v)*((1-u)*at(i,j)+u*at(i+1,j))+v*((1-u)*at(i,j+1)+u*at(i+1,j+1))
   }
+  const nearEdge=90,farEdge=42
   function generate(m,index){
     const x=m.col*width,y=m.row*height,point=(u,v)=>({x:x+u,y:y+v})
     const square=m.id==='square',paths=[],scenery=[]
@@ -68,6 +69,14 @@ const Grove = (() => {
       const dx=other.col-m.col,dy=other.row-m.row
       if(Math.abs(dx)+Math.abs(dy)===1)paths.push({dx,dy,...point(dx?dx>0?width:0:550,dy?dy>0?height:0:388)})
     }
+    // Each entrance faces its neighbor. The marker is on this plot's public
+    // verge, leaving two distinct payment areas when both neighbors are locked.
+    const gates=square?[]:paths.map(({x,y,dx,dy})=>{
+      const inset=dx+dy>0?farEdge:nearEdge
+      const depth=Math.min(58,inset-2)
+      const rail={x:x-dx*inset,y:y-dy*inset}
+      return {dx,dy,rail,depth,x:rail.x+dx*depth/2,y:rail.y+dy*depth/2}
+    })
     // Public streets stay open along the edges, even beside unopened businesses.
     const roads=[{width:80,points:[0,50,width,50]},{width:80,points:[50,0,50,height]},
       {width:56,points:square?[0,388,400,354,1440,354,width,388]:[0,388,width,388]},{width:70,points:m.crops.length?[550,0,550,608,440,651,440,1040,550,1090,550,height]:[550,0,550,height]}]
@@ -78,13 +87,13 @@ const Grove = (() => {
       roads.push({width:58,points:[696,388,696,575,735,606,990,606]})
       for(let i=0;i<27;i++){
         const r=random(i+index*137),u=115+i*61
-        if(Math.abs(u-550)<105||Math.abs(u-920)<72)continue
+        if(Math.abs(u-550)<176||Math.abs(u-920)<72)continue
         scenery.push({...point(u,103+r*10),kind:r>.38?'tree':'bush',size:.7+r*.3,radius:22})
       }
     }
     const beds=m.crops.map((id,i)=>({id,...point(316,i?493:245)}))
     const zone=m.col===-1?'Cake-ville':m.col===3?'Pie-town':m.recipe?'Mill district':''
-    return {...m,index,x,y,scenery,roads,beds,paths,zone,products:m.recipe?[m.recipe]:m.crops,
+    return {...m,index,x,y,scenery,roads,beds,paths,gates,zone,products:m.recipe?[m.recipe]:m.crops,
       holder:point(939,270),stand:point(736,342),till:point(870,392),baker:m.recipe?point(352,509):null,
       queue:[point(696,434),point(696,514),point(696,594)],entry:point(550,388),exit:point(550,388)}
   }
@@ -96,7 +105,7 @@ const Grove = (() => {
   const bounds={left,top,width:Math.max(...lands.map(m=>m.x))+width-left,
     height:Math.max(...lands.map(m=>m.y))+height-top}
   const locate=(x,y)=>lands.find(m=>x>=m.x&&x<m.x+width&&y>=m.y&&y<m.y+height)
-  const street=(m,x,y)=>x-m.x<90||y-m.y<90||x-m.x>=width-42||y-m.y>=height-42
+  const street=(m,x,y)=>x-m.x<nearEdge||y-m.y<nearEdge||x-m.x>=width-farEdge||y-m.y>=height-farEdge
   function walkable(x,y,open){
     const m=locate(x,y)
     if(!m)return false

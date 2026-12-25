@@ -59,7 +59,14 @@ async function check(width,height){
     }
     el('close').click()
   }
+  assert(el('zoomLevel').textContent==='80%','wider default view')
+  el('zoomOut').click()
+  assert(el('zoomLevel').textContent==='70%','zoom out')
+  el('zoomIn').click()
+  assert(el('zoomLevel').textContent==='80%','zoom in')
+  assert(el('zoom').getBoundingClientRect().top>el('help').getBoundingClientRect().bottom,'zoom below header')
   el('map').click()
+  assert(el('zoom').hidden,'overview uses fixed framing')
   assert(el('map').getAttribute('aria-pressed')==='true','overview enabled')
   const overview=canvas.getContext('2d')
   const scale=Math.min((width-24)/9200,(height-184)/3360)

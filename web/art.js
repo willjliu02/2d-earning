@@ -577,18 +577,47 @@ function artwork(canvas){
         oval(x,-12+Math.abs(j)*8,8+4*Math.sin(s.time*6+j),4,null,cream,2)
       }
     })
-    for(const u of Market.pads(s,q))at(u.x,u.y,()=>{
-      const locked=u.missing.length>0
-      box(-91,-39,182,82,17,'#795130',ink,3)
-      box(-90,-44,180,78,15,u.travel?'#297f66':locked?'#535e60':'#386546',cream,3)
-      text(u.name,0,-24,u.name.length>12?18:21,cream)
-      const ids=u.land.products
-      ids.forEach((id,i)=>fruit(id,-59+i*30,7,.74))
-      if(locked)text('🔒',39,7,23)
-      else if(u.travel)text('Visit ›',39,6,18,cream)
-      else{coin(5,6,11);text(u.cost-(s.paid[u.key]||0),46,6,19,cream)}
+    // Directions only. Coins are collected at the destination gate.
+    for(const [dx,dy,label] of [[0,-220,'↑  Sunny Acres'],[0,225,'Golden Fields  ↓'],
+      [-285,0,'←  Apple Vale'],[285,0,'Milk Market  →'],[-622,0,'←  Cake-ville'],[622,0,'Pie-town  →']]){
+      at(f.x+dx,f.y+dy,()=>{
+        planks(-9,-16,18,47)
+        box(-102,-39,204,52,12,'#754729',ink,3)
+        box(-98,-39,196,45,10,'#2c6b58','#ffdf96',3)
+        text(label,0,-16,20,cream)
+      })
+    }
+  }
+  function gate(s,g,t=null){
+    const {dx,dy,rail,depth}=g
+    const opening=t!==null,blocked=g.missing?.length>0
+    at(rail.x,rail.y,()=>{
+      c.rotate(Math.atan2(dy,dx))
+      const gap=Math.max(0,(t-fadeStart)/.6)*57
+      for(const dir of [-1,1]){
+        planks(-9,dir*(25+gap)-25,18,50)
+        box(-13,dir*56-12,26,24,6,wood,ink,3)
+        oval(-3,dir*56-4,8,6,light)
+      }
+      if(opening)return
+      box(3,-44,depth-4,88,9,blocked?'#5a6462':'#f4b432',cream,3)
+      for(const y of [-20,15])line([depth*.69,y-10,depth*.36,y,depth*.69,y+10],blocked?cream:ink,5)
     })
-    for(const side of [-1,1])text(side<0?'Cake-ville':'Pie-town',f.x+side*674,f.y-258,32,cream,ink)
+    if(opening)return
+    const paid=s.paid[g.key]||0
+    at(rail.x-(dx?dx*118:0),rail.y-(dy?dy*69:0),()=>{
+      box(-90,-39,180,78,14,blocked?'#495956':'#246449',cream,3)
+      text(g.name,0,-19,18,cream)
+      if(blocked){
+        text('🔒',-65,10,19)
+        g.missing.forEach((id,i)=>fruit(id,-36+i*26,12,.56))
+      }else{
+        g.land.products.forEach((id,i)=>fruit(id,-64+i*29,12,.62))
+        coin(7,10,11)
+        text(g.cost-paid,47,10,19,cream)
+        if(paid)box(-78,28,156*paid/g.cost,5,2,'#ffe052')
+      }
+    })
   }
   function processing(q,time){
     const m=q.m,mill=m.zone==='Mill district'
@@ -712,7 +741,7 @@ function artwork(canvas){
     const fade=1-Math.max(0,(t-fadeStart)/.6)
     if(!cam.overview)at(m.x+550,m.y+360,()=>{
       text(t<1.22?'🔒':'🔓',0,-46,82)
-      text(m.name,0,34,44,cream,ink)
+      if(t>0)text(m.name,0,34,44,cream,ink)
     },fade)
   }
   function mapSign(m,locked,z){
@@ -766,13 +795,7 @@ function artwork(canvas){
       c.drawImage(shade,m.x,m.y,Grove.width,Grove.height)
       c.globalAlpha=1
       if(t<2.25&&!cam.overview){
-        for(const [dx,dy,angle] of [[550,96,0],[550,1074,0],[96,388,1.571],[1792,388,1.571]]){
-          at(m.x+dx,m.y+dy,()=>{
-            c.rotate(angle)
-            const gap=Math.max(0,(t-fadeStart)/.6)*57
-            for(const dir of [-1,1])planks(dir*(25+gap)-25,-8,50,16)
-          })
-        }
+        for(const g of locked?Market.pads(s,{m}):m.gates)gate(s,g,locked?null:t)
       }
       lockLabel(m,t,cam)
     }
@@ -784,7 +807,7 @@ function artwork(canvas){
     }
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
-      if(u&&!u.travel){
+      if(u){
         const msg=u.missing?.length?'Needs '+u.missing.map(id=>items[id].icon).join(' '):u.name+' · '+(u.cost-(s.paid[u.key]||0))
         text(msg,p.x,p.y-154,19,cream,ink)
       }

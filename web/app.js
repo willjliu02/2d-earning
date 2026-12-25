@@ -26,10 +26,34 @@ $('confirmReset').onclick=()=>{
   hud()
   resetPanel.close()
 }
-const cam={overview:false},keys=new Set()
+const defaultZoom=80,minZoom=40,maxZoom=160
+const cam={overview:false,percent:defaultZoom},keys=new Set()
+function changeZoom(delta){
+  if(cam.overview||s.reveal||panel.open||resetPanel.open)return
+  cam.percent=delta?Math.max(minZoom,Math.min(maxZoom,cam.percent+delta)):defaultZoom
+  $('zoomLevel').textContent=cam.percent+'%'
+  $('zoomIn').disabled=cam.percent===maxZoom
+  $('zoomOut').disabled=cam.percent===minZoom
+  camera()
+}
+$('zoomIn').onclick=()=>changeZoom(10)
+$('zoomOut').onclick=()=>changeZoom(-10)
+$('zoomLevel').onclick=()=>changeZoom(0)
+let scrollDistance=0
+world.onwheel=e=>{
+  if(e.metaKey||e.ctrlKey||cam.overview||s.reveal)return
+  e.preventDefault()
+  if(scrollDistance*e.deltaY<0)scrollDistance=0
+  scrollDistance+=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?cam.h:1)
+  if(Math.abs(scrollDistance)>=50){
+    changeZoom(-10*Math.sign(scrollDistance))
+    scrollDistance=0
+  }
+}
 function setOverview(open){
   stop()
   cam.overview=open
+  $('zoom').hidden=open||!!s.reveal
   $('map').textContent=open?'Back':'Map'
   $('map').setAttribute('aria-pressed',String(open))
   camera()
@@ -68,15 +92,19 @@ function camera(){
   }
   // Keep the same world limits before and after every purchase.
   const border=90
-  cam.z=base
-  cam.x=follow(p.x,left-border,w/base,width+2*border)
-  cam.y=follow(p.y,top-border,h/base,height+2*border)
-  if(Market.current(s).m===Grove.square)cam.z=Math.min(base,Math.max(w/1630,Math.min(w/778,h/830)))
+  const square=Grove.square
+  const inset=Math.min(p.x-square.x,square.x+Grove.width-p.x,p.y-square.y,square.y+Grove.height-p.y)
+  const plazaScale=Math.min(base,Math.max(w/1630,Math.min(w/778,h/830)))
+  // Blend the wider square framing into the street view on the approach to a gate.
+  const blend=Math.min(1,Math.max(0,inset/260))
+  cam.z=(base+(plazaScale-base)*blend)*cam.percent/100
+  cam.x=follow(p.x,left-border,w/cam.z,width+2*border)
+  cam.y=follow(p.y,top-border,h/cam.z,height+2*border)
   if(!s.reveal)return
   const {index,t}=s.reveal,next=lands[index]
   const u=Math.min(1,t/.95,(5-t)/1.05),mix=u*u*(3-2*u)
   const cx=next.x+550,cy=next.y+360
-  const zoom=Math.min(base*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
+  const zoom=Math.min(cam.z*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
   cam.z+=(zoom-cam.z)*mix
   cam.x+=((cx+p.x)/2-cam.x)*mix
   cam.y+=((cy+p.y)/2-cam.y)*mix
@@ -85,7 +113,11 @@ world.onpointerdown=e=>{
   if(s.reveal||pointer||e.button!==0)return
   if(cam.overview){
     const m=Grove.locate(cam.x+(e.clientX-cam.w/2)/cam.z,cam.y+(e.clientY-cam.h/2)/cam.z)
-    if(m&&s.open.has(m.id)){Market.travel(s,m);setOverview(false)}
+    if(m){
+      if(s.open.has(m.id))Market.travel(s,m)
+      else Market.visitGate(s,m)
+      setOverview(false)
+    }
     return
   }
   world.setPointerCapture(e.pointerId)
@@ -104,6 +136,11 @@ onkeydown=e=>{
     return
   }
   if(cam.overview)return
+  if(!e.ctrlKey&&!e.metaKey&&['+','=','-','0'].includes(k)){
+    e.preventDefault()
+    changeZoom(k==='0'?0:k==='-'?-10:10)
+    return
+  }
   if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','a','s','d','w'].includes(k)){
     keys.add(k);e.preventDefault()
   }
@@ -181,7 +218,7 @@ $('profile').onclick=()=>{
 }
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
-  if(s.open.size===1)row('🧺','Your basket is empty','Stand on a green sign in Town Square to open your first farm.')
+  if(s.open.size===1)row('🧺','Your basket is empty','Open Map, select a farm and stand on its gate marker to buy it.')
   for(const q of s.markets.filter(q=>Market.active(s,q)))for(const id of q.m.products){
     const amount=Market.carried(s.player,id)
     const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
@@ -195,7 +232,7 @@ $('bag').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Spend your first 200 coins on any green garden sign. Hold still to pay. Step off and return to visit, or tap an open area on the map. Square takes you home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Buy bigger beds, a vacuum and a farm car on the ground.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray signs need the suppliers below. Tap your portrait to change outfits.</p>'
+  section.innerHTML='<p>Walk to a gate or select a locked farm on Map to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Buy bigger beds, a vacuum and a farm car on the ground.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
   for(const m of lands.filter(m=>m.recipe)){
     const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
     row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
@@ -240,9 +277,10 @@ function updateBasket(bag){
 }
 function hud(){
   updateBasket(s.player.bag)
+  $('zoom').hidden=cam.overview||!!s.reveal
   $('home').disabled=$('map').disabled=!!s.reveal
   const q=Market.current(s)
-  const data={place:q.m.name,level:q.m===Grove.square?(s.open.size===1?'Stand on a sign to start':'Visit a sign or open Map'):q.m.zone||'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
+  const data={place:q.m.name,level:q.m===Grove.square?'Map · Choose a gate':!s.open.has(q.m.id)?'Stand on gate arrows':q.m.zone||'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
 let last=performance.now()
