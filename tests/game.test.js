@@ -323,24 +323,71 @@ test('three upgrades add real beds through eight times the original area',()=>{
     assert.ok(G.walkable(plot.x,plot.y,s.open))
   }
 })
-test('vacuum and car improve player and picker reach, rate and carrying runs',()=>{
-  const s=farm({money:1000,levels:{'meadow-helper':1}})
-  const q=s.markets[0]
-  run(s,.1)
-  for(let tier=0;tier<3;tier++){
-    if(tier){pad(s,'gear');run(s,3.6);run(s,.4,-1)}
-    assert.equal(s.levels.gear,tier)
-    assert.equal(q.workers[0].gear,tier)
-    assert.equal(M.radius(s,'carrot'),[50,106,155][tier])
-    if(tier)assert.ok(M.radius(s,'milk')<M.radius(s,'corn'))
-    const fresh=farm({levels:{gear:tier}})
-    const site=fresh.markets[0].sites.carrot[0]
-    place(fresh,{x:site.x-96,y:site.y})
-    run(fresh,.1)
-    assert.equal(site.ready,!tier)
-    if(tier)assert.ok(fresh.player.timer<=.09)
+test('each person pays for equipment independently, including after a reload',()=>{
+  let s=farm({money:1000,levels:{'meadow-helper':2,'orchard-helper':1}})
+  const gears=()=>[s.player.gear,...s.markets.slice(0,2).flatMap(q=>q.workers.map(w=>w.gear))]
+  const first='meadow-gear-1',second='meadow-gear-2'
+  assert.equal(pad(s,second).owner,'Picker 2')
+  run(s,1)
+  const paid=s.paid[second]
+  assert.ok(paid>0&&paid<110)
+  pad(s,first);run(s,3.5)
+  assert.deepEqual(gears(),[0,1,0,0])
+  assert.equal(s.paid[second],paid)
+  assert.equal(pad(s,'gear').owner,'You')
+  run(s,3.5)
+  assert.deepEqual(gears(),[1,1,0,0])
+  s=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
+  assert.equal(s.paid[second],paid)
+  assert.equal(pad(s,first).cost,220)
+  run(s,3.5)
+  assert.deepEqual(gears(),[1,2,0,0])
+  pad(s,second);run(s,3.5)
+  assert.deepEqual(gears(),[1,2,1,0])
+  pad(s,'gear',1);run(s,3.5)
+  assert.equal(s.money,230)
+  s=M.create(M.snapshot(s))
+  assert.deepEqual(gears(),[2,2,1,0])
+  assert.deepEqual(M.pads(s,s.markets[0]).filter(u=>u.recipient).map(u=>u.key),[second])
+})
+test('legacy shared gear stays with current workers and future hires start by hand',()=>{
+  const s=farm({money:200,levels:{gear:2,'meadow-helper':1}})
+  assert.equal(s.player.gear,2)
+  assert.equal(s.markets[0].workers[0].gear,2)
+  pad(s,'meadow-helper');run(s,3.5)
+  const copy=M.create(M.snapshot(s))
+  assert.deepEqual(copy.markets[0].workers.map(w=>w.gear),[2,0])
+  assert.equal(copy.player.gear,2)
+})
+test('vacuum triples pickup radius and the car keeps it for crops, eggs and milk',()=>{
+  for(const gear of [0,1,2])for(const id of ['carrot','egg','milk']){
+    const s=farm({gear}),q=M.byId(s,G.source(id).id)
+    const first=q.sites[id].reduce((a,b)=>a.x<=b.x?a:b)
+    const reach=gear?150:50
+    assert.equal(M.radius(s.player),reach)
+    place(s,{x:first.x-reach-1,y:first.y})
+    run(s,.1)
+    assert.equal(M.carried(s.player,id),0)
+    place(s,{x:first.x-reach,y:first.y})
+    run(s,1/60)
+    assert.equal(M.carried(s.player,id),1)
   }
-  assert.equal(M.create(M.snapshot(s)).levels.gear,2)
+})
+test('only the equipped picker gets the longer reach and existing car speed',()=>{
+  for(const gear of [0,1,2]){
+    const s=farm({levels:{'meadow-helper':2},markets:{meadow:{workerGear:[gear,0]}}})
+    const q=s.markets[0],[a,b]=q.workers
+    for(const w of [a,b])Object.assign(w,{x:800,y:248})
+    run(s,1/60)
+    assert.ok(Math.abs(800-a.x-(gear===2?332:154)/60)<1e-7)
+    assert.ok(Math.abs(800-b.x-154/60)<1e-7)
+    assert.equal(M.radius(b),50)
+    const site=q.sites.carrot[0]
+    Object.assign(a,{x:site.x-150,y:site.y})
+    run(s,1/60)
+    assert.equal(a.bag.length,gear?1:0)
+    assert.equal(b.bag.length,0)
+  }
 })
 test('a baker physically takes reserved goods, saves cargo and delivers to the oven',()=>{
   const s=farm({open:['apple','applePie'],levels:{'apple-cashier':1}})

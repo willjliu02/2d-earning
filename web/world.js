@@ -41,11 +41,15 @@ const Grove = (() => {
     shop('berryPie','Strawberry Pie',3,1,420),shop('bluePie','Blueberry Pie',3,2,430),
     {id:'square',name:'Town Square',col:1,row:1,crops:[],cost:0}
   ]
+  const equipment={cost:110,x:870,y:607,spacing:142,tiers:[
+    {name:'Hand',reach:1,interval:.16,load:4,playerSpeed:225,workerSpeed:154},
+    {name:'Vacuum',reach:3,interval:.09,load:7,playerSpeed:225,workerSpeed:154},
+    {name:'Farm car',reach:3,interval:.045,load:10,playerSpeed:410,workerSpeed:332}
+  ]}
   const upgrades=[
     {id:'garden',name:'Grow plot',cost:40,max:3,x:175,y:615,local:true},
     {id:'basket',name:'Basket +4',cost:30,max:4,x:306,y:615},
     {id:'helper',name:'Picker',cost:65,max:2,x:437,y:615,local:true},
-    {id:'gear',name:'Vacuum',cost:110,max:2,x:920,y:172},
     {id:'cashier',name:'Cashier',cost:120,max:1,x:550,y:195,local:true}
   ]
   const style={outfit:['Overalls','Suit','Baker','Shopkeeper'],currency:'Coins',avatar:['Guy','Girl'],shirts:['#3196e1','#ed6250','#8055cb','#1bb887','#f6ac31'],
@@ -121,7 +125,7 @@ const Grove = (() => {
     const offsets=[[0,0],[892,0],[1252,0],[-66,467],[294,467],[614,467],[954,467],[1294,467]]
     return offsets.slice(0,2**tier).map(([dx,dy])=>({id:b.id,x:b.x+dx,y:b.y+dy}))
   }
-  return {items,recipes,maps,lands,bounds,style,upgrades,width,height,random,noise,generate,locate,
+  return {items,recipes,maps,lands,bounds,style,upgrades,equipment,width,height,random,noise,generate,locate,
     walkable,street,plots,source,square,fountain,homes}
 })()
 if(typeof module!=='undefined') module.exports=Grove

@@ -1,8 +1,8 @@
 const Market = (() => {
   const G=typeof require==='function'?require('./world.js'):Grove
-  const {lands,items,recipes,upgrades,locate,walkable,style,square,source,fountain}=G
+  const {lands,items,recipes,upgrades,equipment,locate,walkable,style,square,source,fountain}=G
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
-  const actor=(x,y)=>({x,y,bag:[],step:0,face:1,timer:0})
+  const actor=(x,y)=>({x,y,bag:[],step:0,face:1,timer:0,gear:0})
   const number=(n,max=1e12)=>Number.isFinite(n)?Math.max(0,Math.min(max,Math.floor(n))):0
   const current=s=>s.markets[locate(s.player.x,s.player.y).index]
   const startingCapacity=10
@@ -13,8 +13,9 @@ const Market = (() => {
   const byId=(s,id)=>s.markets.find(q=>q.m.id===id)
   const missing=(s,m)=>Object.keys(recipes[m.recipe]?.inputs||{}).filter(id=>!s.open.has(source(id).id))
   const active=(s,q)=>s.open.has(q.m.id)&&q.m!==square
-  const radius=(s,id)=>['egg','milk'].includes(id)?[50,62,78][s.levels.gear]:[50,106,155][s.levels.gear]
   const pickupRadius=50
+  const gearFor=a=>equipment.tiers[a.gear]
+  const radius=a=>pickupRadius*gearFor(a).reach
   const growthRate=1.10
   // One site per collectible. Each new bed appends twelve sites without moving older plants.
   function sitesFor(s,m,b,remaining,flags){
@@ -97,6 +98,9 @@ const Market = (() => {
       }
       return result
     }
+    // Only people already employed when a shared-gear save loads inherit that purchase.
+    const legacyGear=number(save.levels?.gear,equipment.tiers.length-1)
+    player.gear=number(save.gear??legacyGear,equipment.tiers.length-1)
     player.bag=packed(save.bag)
     if(Number.isFinite(save.x)&&Number.isFinite(save.y)&&walkable(save.x,save.y,open)){
       player.x=save.x;player.y=save.y
@@ -120,7 +124,10 @@ const Market = (() => {
       if(active(s,q)){
         for(let i=0;i<3;i++)spawn(q,true)
         hire(s,q)
-        q.workers.forEach((w,i)=>w.bag=packed(old.bags?.[i]).filter(id=>m.products.includes(id)))
+        q.workers.forEach((w,i)=>{
+          w.gear=number(old.workerGear?.[i]??legacyGear,equipment.tiers.length-1)
+          w.bag=packed(old.bags?.[i]).filter(id=>m.products.includes(id))
+        })
         if(q.cashier)q.cashier.bag=packed(old.cashierBag).filter(id=>m.products.includes(id))
         if(q.chef)q.chef.bag=packed(old.chefBag).filter(id=>Object.hasOwn(inputs,id))
       }
@@ -132,13 +139,13 @@ const Market = (() => {
     return s
   }
   function snapshot(s){
-    const {money,earned,sales,look,levels,player:{x,y,bag}}=s
-    return {money,earned,sales,open:[...s.open],look,levels,x,y,bag,paidPads:s.paid,
+    const {money,earned,sales,look,levels,player:{x,y,bag,gear}}=s
+    return {money,earned,sales,open:[...s.open],look,levels,x,y,bag,gear,paidPads:s.paid,
       markets:Object.fromEntries(s.markets.filter(q=>active(s,q)).map(q=>[q.m.id,{
         sites:Object.fromEntries(q.m.crops.map(id=>[id,q.sites[id].map(site=>site.ready)])),
         holder:q.holder,cashierBag:q.cashier?.bag,chefBag:q.chef?.bag,stock:q.stock,growth:q.growth,
         inputs:q.inputs,output:q.output,baking:q.baking,cash:q.cash,serial:q.serial-q.line.length,
-        bags:q.workers.map(w=>w.bag)}]))}
+        workerGear:q.workers.map(w=>w.gear),bags:q.workers.map(w=>w.bag)}]))}
   }
   function hire(s,q){
     const m=q.m
@@ -156,8 +163,16 @@ const Market = (() => {
     for(const u of upgrades){
       if(m.recipe&&u.id==='garden')continue
       const key=u.local?m.id+'-'+u.id:u.id,n=s.levels[key]
-      const name=u.id==='gear'&&n?'Farm car':u.id==='garden'?'Plot ×'+2**(n+1):u.id==='helper'&&m.recipe?'Porter':u.name
+      const name=u.id==='garden'?'Plot ×'+2**(n+1):u.id==='helper'&&m.recipe?'Porter':u.name
       if(n<u.max)list.push({key,name,cost:u.cost*2**n,x:m.x+u.x,y:m.y+u.y})
+    }
+    // Worker slots are stable within a market. The player's deposit follows them town-wide.
+    for(const [i,recipient] of [s.player,...q.workers].entries()){
+      const next=equipment.tiers[recipient.gear+1]
+      if(!next)continue
+      const owner=i?(m.recipe?'Porter ':'Picker ')+i:'You'
+      list.push({key:i?m.id+'-gear-'+i:'gear',owner,recipient,name:next.name,
+        cost:equipment.cost*2**recipient.gear,x:m.x+equipment.x+i*equipment.spacing,y:m.y+equipment.y})
     }
     return list
   }
@@ -176,6 +191,7 @@ const Market = (() => {
   }
   function onPad(p,u){
     const x=Math.abs(p.x-u.x),y=Math.abs(p.y-u.y)
+    if(u.recipient)return x<64&&y<26
     if(!u.land)return x<53&&y<30
     return u.dx?x<=u.depth/2&&y<=44:y<=u.depth/2&&x<=44
   }
@@ -205,6 +221,9 @@ const Market = (() => {
         s.open.add(u.land.id)
         hire(s,byId(s,u.land.id))
         s.reveal={index:u.land.index,t:0}
+      }else if(u.recipient){
+        u.recipient.gear++
+        s.events.push({id:'upgrade',x:u.x,y:u.y-32,label:u.owner+' · '+u.name,t:0})
       }else{
         s.levels[u.key]++
         if(u.key===q.m.id+'-garden')for(const b of q.m.beds){
@@ -278,10 +297,10 @@ const Market = (() => {
     store[id]--;a.bag.push(id);fly(s,id,from,a);a.timer=.16
   }
   function harvest(s,q,a,site){
-    if(!site?.ready||dist(a,site)>radius(s,site.id))return false
+    if(!site?.ready||dist(a,site)>radius(a))return false
     site.ready=false
     take(s,a,site,q.ready,site.id)
-    a.timer=[.16,.09,.045][s.levels.gear]
+    a.timer=gearFor(a).interval
     return true
   }
   function interact(s,q,dt){
@@ -296,8 +315,8 @@ const Market = (() => {
     }
     const dx=Math.abs(a.x-m.stand.x),dy=a.y-m.stand.y
     if(dx<177&&dy>=-205&&dy<75&&unload(s,a,m.stand,q.stock))return
-    if(m.baker&&dist(a,m.baker)<=pickupRadius){
-      if(unload(s,a,m.baker,q.inputs))return
+    if(m.baker&&dist(a,m.baker)<=radius(a)){
+      if(dist(a,m.baker)<=pickupRadius&&unload(s,a,m.baker,q.inputs))return
       if(free(q,m.recipe,"output")&&carried(a,m.recipe)<cap){
         q.output--;a.bag.push(m.recipe);fly(s,m.recipe,m.baker,a);a.timer=.16
       }
@@ -330,14 +349,13 @@ const Market = (() => {
     }
   }
   function arrive(w,m,dest,dt){
-    approach(w,dest,dt*(w.gear===2?332:154))
+    approach(w,dest,dt*gearFor(w).workerSpeed)
     w.timer-=dt
     return dist(w,dest)<2&&w.timer<=0
   }
   function pick(s,q,w,i,dt){
-    w.gear=s.levels.gear
     const {m,holder}=q
-    if(w.bag.length&&(!w.target||w.bag.length>=[4,7,10][s.levels.gear]||!q.ready[w.target.id])){
+    if(w.bag.length&&(!w.target||w.bag.length>=gearFor(w).load||!q.ready[w.target.id])){
       w.target=m.holder
     }
     if(w.target===m.holder){
@@ -358,7 +376,13 @@ const Market = (() => {
       if(!w.target){w.walking=false;return}
     }
     if(w.target===m.baker){
-      if(!arrive(w,m,{x:m.baker.x,y:m.baker.y+42},dt))return
+      if(dist(w,m.baker)>radius(w)){
+        arrive(w,m,{x:m.baker.x,y:m.baker.y+42},dt)
+        return
+      }
+      w.walking=false
+      w.timer-=dt
+      if(w.timer>0)return
       if(free(q,m.recipe,"output")){
         q.output--;w.bag.push(m.recipe);fly(s,m.recipe,m.baker,w);w.timer=.16
       }
@@ -368,7 +392,7 @@ const Market = (() => {
     const b=w.target
     if(!q.ready[b.id]){w.target=null;return}
     const site=nearest(q,b,w)
-    if(dist(w,site)>radius(s,site.id)){
+    if(dist(w,site)>radius(w)){
       arrive(w,m,site,dt)
     }else{
       w.walking=false
@@ -488,7 +512,7 @@ const Market = (() => {
       s.player.walking=false
       if(s.reveal.t>=5)s.reveal=null
     }else{
-      const speed=(s.levels.gear===2?410:225)*(sprinting?1.5:1)
+      const speed=gearFor(s.player).playerSpeed*(sprinting?1.5:1)
       move(s.player,dx,dy,dt*speed,s)
       const here=current(s)
       if(active(s,here))interact(s,here,dt)

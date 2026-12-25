@@ -503,6 +503,14 @@ function artwork(canvas){
   function pad(s,u){
     const paid=s.paid[u.key]||0,active=s.funding?.key===u.key
     at(u.x,u.y,()=>{
+      if(u.recipient){
+        box(-66,-27,132,54,13,active?'#326944':u.owner==='You'?'#285b79':'#5d4938',cream,3)
+        text(u.owner,0,-13,14,cream)
+        text(u.name,-31,8,13,cream)
+        coin(12,8,8);text(u.cost-paid,40,8,14,cream)
+        if(paid)box(-56,20,112*paid/u.cost,4,2,'#fff35d')
+        return
+      }
       box(-58,-30,116,62,15,'#4a703bcc','#fff6ce',3)
       if(active)box(-54,-26,108,54,12,'#fff79849')
       text(u.name,0,-12,15,cream,ink)
@@ -685,8 +693,16 @@ function artwork(canvas){
     if(m.baker)processing(q,preview?0:s.time)
     const staff=preview?[]:[...q.workers,q.cashier].filter(Boolean)
     function drawWorker(a){
-      const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
-      at(a.x,a.y,()=>person(a,look),.92)
+      const slot=q.workers.indexOf(a)
+      const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:slot?2:3,hair:2,hats:1}
+      at(a.x,a.y,()=>{
+        at(0,0,()=>person(a,look))
+        if(a!==q.cashier){
+          const x=slot?29:-29
+          oval(x,-73,12,12,'#5d4938',cream,2)
+          text(slot+1,x,-73,15,cream)
+        }
+      },.92)
     }
     const rear=a=>a.y<=m.stand.y+16
     for(const a of staff)if(rear(a))drawWorker(a)
@@ -773,7 +789,7 @@ function artwork(canvas){
     const behind=visible.find(({m})=>Market.active(s,{m})&&Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
     function farmer(){
-      at(p.x,p.y,()=>person({...p,gear:s.levels.gear},s.look,true),1.12)
+      at(p.x,p.y,()=>person(p,s.look,true),1.12)
       for(let i=0;i<wallet.n;i++){
         oval(wallet.x,p.y-16-i*4,13,6,'#eba627','#a66716',1.5)
         oval(wallet.x,p.y-18-i*4,12,5,'#ffde36','#fff09a',1)
@@ -808,7 +824,7 @@ function artwork(canvas){
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
       if(u){
-        const msg=u.missing?.length?'Needs '+u.missing.map(id=>items[id].icon).join(' '):u.name+' · '+(u.cost-(s.paid[u.key]||0))
+        const msg=u.missing?.length?'Needs '+u.missing.map(id=>items[id].icon).join(' '):(u.owner?u.owner+' · ':'')+u.name+' · '+(u.cost-(s.paid[u.key]||0))
         text(msg,p.x,p.y-154,19,cream,ink)
       }
     }

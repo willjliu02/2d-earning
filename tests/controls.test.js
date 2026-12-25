@@ -219,7 +219,7 @@ test('a tall corn stack keeps its count in the basket only',()=>{
 })
 test('holding Shift adds 50% to arrows, WASD, mouse and touch, including the farm car',()=>{
   for(const gear of [0,2]){
-    const {read,sandbox,world,tick,p}=browser(390,844,{levels:{gear}})
+    const {read,sandbox,world,tick,p}=browser(390,844,{gear})
     const down=key=>sandbox.onkeydown({key,preventDefault(){}})
     const up=key=>sandbox.onkeyup({key})
     const speed=gear===2?410:225
