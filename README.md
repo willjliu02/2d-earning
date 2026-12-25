@@ -57,4 +57,4 @@ Run `node --test tests/*.test.js` with Node 22 or later. Run the browser check o
 
 Push a feature branch, review the web and iOS jobs and merge only after they pass. The iOS job compiles only the portable Swift resource loader and tests. Run `swiftc ios/FlourFields.swift tests/OfflineGameTests.swift -o /tmp/offline-tests && /tmp/offline-tests` from the project root to repeat them locally. Use Actions → Build iOS app → Run workflow for the full Xcode build after changes to the native shell or packaging.
 
-On main, Pages waits only for the web job and publishes index.html and web/ to GitHub Pages at https://game.willjliu.me. Local gameplay references are excluded.
+On main, Pages waits only for the web job and publishes index.html and web/ to GitHub Pages at [https://flour-fields.willjliu.me](https://flour-fields.willjliu.me/). Local gameplay references are excluded.
