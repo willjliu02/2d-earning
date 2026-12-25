@@ -36,6 +36,11 @@ function setOverview(open){
   art.draw(s,cam)
 }
 $('map').onclick=()=>setOverview(!cam.overview)
+$('home').onclick=()=>{
+  stop()
+  Market.travel(s,Grove.square)
+  setOverview(false)
+}
 let pointer=null
 function stop(){pointer=null;keys.clear()}
 window.addEventListener('blur',stop)
@@ -66,17 +71,23 @@ function camera(){
   cam.z=base
   cam.x=follow(p.x,left-border,w/base,width+2*border)
   cam.y=follow(p.y,top-border,h/base,height+2*border)
+  if(Market.current(s).m===Grove.square)cam.z=Math.min(base,Math.max(w/1630,Math.min(w/778,h/830)))
   if(!s.reveal)return
   const {index,t}=s.reveal,next=lands[index]
   const u=Math.min(1,t/.95,(5-t)/1.05),mix=u*u*(3-2*u)
   const cx=next.x+550,cy=next.y+360
   const zoom=Math.min(base*.72,w/(Math.abs(cx-p.x)+780),h/(Math.abs(cy-p.y)+580))
-  cam.z+=(zoom-base)*mix
+  cam.z+=(zoom-cam.z)*mix
   cam.x+=((cx+p.x)/2-cam.x)*mix
   cam.y+=((cy+p.y)/2-cam.y)*mix
 }
 world.onpointerdown=e=>{
-  if(cam.overview||s.reveal||pointer||e.button!==0)return
+  if(s.reveal||pointer||e.button!==0)return
+  if(cam.overview){
+    const m=Grove.locate(cam.x+(e.clientX-cam.w/2)/cam.z,cam.y+(e.clientY-cam.h/2)/cam.z)
+    if(m&&s.open.has(m.id)){Market.travel(s,m);setOverview(false)}
+    return
+  }
   world.setPointerCapture(e.pointerId)
   pointer={id:e.pointerId,ox:e.clientX,oy:e.clientY,x:e.clientX,y:e.clientY,touch:e.pointerType!=='mouse'}
 }
@@ -134,7 +145,7 @@ $('profile').onclick=()=>{
   section.append(preview)
   const live=artwork(preview)
   live.portrait(s.look)
-  const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt'}
+  const options={avatar:'Farmer',cut:'Hairstyle',hats:'Hat',hair:'Hair color',skin:'Skin tone',shirts:'Shirt',outfit:'Outfit'}
   let refreshCut
   for(const [k,name] of Object.entries(options)){
     const el=row('',name,'')
@@ -166,21 +177,25 @@ $('profile').onclick=()=>{
 }
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
-  for(const q of s.markets.slice(0,s.count))for(const id of new Set([...q.m.crops,...q.m.products])){
+  if(s.open.size===1)row('🧺','Your basket is empty','Stand on a green sign in Town Square to open your first farm.')
+  for(const q of s.markets.filter(q=>Market.active(s,q)))for(const id of q.m.products){
     const amount=Market.carried(s.player,id)
     const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
       q.m.name+' · '+q.holder[id]+' in holder · ')
     const detail=entry.querySelector('small')
     if(q.m.products.includes(id)){
       detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
-      if(id===q.m.recipe)detail.append(' · '+q.output+' baked')
+      if(id===q.m.recipe)detail.append(' · '+q.output+' ready')
     }else detail.append(q.inputs[id]+' at the bakery')
   }
 }
 $('help').onclick=()=>{
   show('Market Grove')
-  section.innerHTML='<p>Hold the mouse, use WASD or arrows, or drag a finger to walk. Each product has its own basket limit.</p><p>Approach individual plants, animals or trees to collect goods. Deliver them at the matching stall, including from the back aisle. Only you collect coins. Walk up to the gold stack beside the register.</p><p>Pickers fill the holder on the wooden platform to the right of the stall. Cashiers carry up to 10 of each item per trip to the stall or bakery. Stop beside the holder to take items yourself.</p><p>Stand still on a marked tile to pay one coin at a time. Walk away to pause. Step off and back on for another level. Grow plot adds a column, speeds production and increases prices.</p><p>Use Map or press M to see the entire farm. Follow the gates east, south, then west. In Hen Hollow, pick up eggs from the straw and walk up to cows for milk cartons. Bring eggs and milk to the bakery, wait for cake and carry it to the grocery.</p><p>Tap your portrait to change your farmer. Every ten orders adds one bonus coin per sale, up to three.</p>'
-  row('⭐',s.sales+' orders served',storage?'Progress saves on this device':'Saving unavailable')
+  section.innerHTML='<p>Spend your first 200 coins on any green garden sign. Hold still to pay. Step off and return to visit, or tap an open area on the map. Square takes you home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Buy bigger beds, a vacuum and a farm car on the ground.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray signs need the suppliers below. Tap your portrait to change outfits.</p>'
+  for(const m of lands.filter(m=>m.recipe)){
+    const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
+    row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
+  }
 }
 function coinIcon(icon=document.createElement('canvas')){
   icon.width=icon.height=96
@@ -221,9 +236,9 @@ function updateBasket(bag){
 }
 function hud(){
   updateBasket(s.player.bag)
-  $('map').disabled=!!s.reveal
+  $('home').disabled=$('map').disabled=!!s.reveal
   const q=Market.current(s)
-  const data={place:q.m.name,level:'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
+  const data={place:q.m.name,level:q.m===Grove.square?(s.open.size===1?'Stand on a sign to start':'Visit a sign or open Map'):q.m.zone||'Level '+(1+Math.floor(s.sales/5))+'  •  '+s.sales%5+'/5 orders',money:s.money}
   for(const id in data)if($(id).textContent!==String(data[id]))$(id).textContent=data[id]
 }
 let last=performance.now()

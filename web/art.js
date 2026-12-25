@@ -70,11 +70,30 @@ function artwork(canvas){
         line([-6,-19,6,-19],ink,3)
         box(-10,-4,14,13,1,'#369dd1')
         oval(-3,2,3,4,cream)
-      }else if(id==='cake'){
+      }else if(id==='cane'){
+        for(let i=-1;i<=1;i++){
+          line([i*7-3,16,i*7+3,-15],'#417728',7)
+          line([i*7-3,14,i*7+3,-14],'#b3df46',4)
+        }
+        line([-12,4,12,4],wood,4)
+      }else if(id==='flour'||id==='sugar'){
+        box(-13,-13,26,31,6,id==='sugar'?'#afedff':'#f1c087',ink)
+        box(-11,-17,22,6,2,cream,ink)
+        oval(0,2,10,10,cream)
+        text(id==='sugar'?'S':'F',0,2,13)
+      }else if(id.endsWith('Pie')){
+        oval(0,4,18,12,'#cf8234',ink)
+        oval(0,0,18,12,'#f8bc57',ink)
+        oval(0,0,14,9,items[id].color)
+        for(let i=-1;i<=1;i++){
+          line([i*7-4,7,i*7+4,-7],light,3)
+          line([i*7-4,-7,i*7+4,7],light,3)
+        }
+      }else if(items[id].color&&Grove.recipes[id]){
         box(-16,-6,32,20,4,'#f4b556',ink)
         line([-14,4,14,4],cream,4)
         box(-17,-11,34,10,5,'#fffaf5',ink)
-        oval(0,-14,6,5,'#ee4340',ink)
+        oval(0,-14,6,5,items[id].color,ink)
       }else if(id==='tomato'||id==='berry'||id==='apple'){
         oval(0,0,15,14,'#c43028','#822d24')
         oval(-2,-3,12,10,items[id].color)
@@ -86,6 +105,7 @@ function artwork(canvas){
   }
   function person(a,look,player=false){
     const {skin,shirts,hats,hair}=style,skinTone=skin[look.skin],shirt=shirts[look.shirts],locks=hair[look.hair]
+    const outfit=style.outfit[look.outfit||0]
     const step=a.walking?Math.sin(a.step):0
     shadow(23,8)
     if(player)oval(0,0,30,12,null,'#ffffffce',3)
@@ -102,6 +122,15 @@ function artwork(canvas){
       if(player)box(i*9-2,-35,5,19,2,'#ffe699')
     }
     if(player)box(-12,-25,24,12,3,'#244e78',ink)
+    if(outfit==='Suit'){
+      box(-17,-38,34,28,7,'#253557',ink)
+      line([-11,-36,0,-17,11,-36],cream,6)
+      line([0,-34,0,-21],'#f35d41',5)
+    }else if(outfit==='Baker'||outfit==='Shopkeeper'){
+      box(-14,-36,28,28,5,outfit==='Baker'?cream:'#236859',ink)
+      for(let i=-1;i<=1;i+=2)oval(i*6,-20,2,2,'#e5ad4a')
+      line([-13,-33,0,-29,13,-33],'#dd543d',4)
+    }
     const cut=style.cut[look.avatar??0][look.cut??0]
     if(cut==='Bob'){
       box(-28,-70,56,44,16,locks,ink,2.5)
@@ -189,7 +218,11 @@ function artwork(canvas){
     }else{
       for(let i=-2;i<=2;i++)oval(i*9,-65+Math.abs(i)*2,7,cut==='Curls'?10:7,locks)
     }
-    if(hats[look.hats]==='Straw'){
+    if(outfit==='Baker'){
+      box(-21,-97,42,25,5,cream,ink)
+      for(const i of [-1,1,0])oval(i*16,i?-95:-102,15,14,'#fffef8',ink)
+      box(-22,-87,44,13,4,'#fff7e4',ink)
+    }else if(hats[look.hats]==='Straw'){
       oval(0,-69,33,10,'#e69832',ink,2.5)
       oval(0,-72,32,8,'#ffdb69')
       box(-21,-87,42,19,8,'#ffcb4f',ink)
@@ -198,6 +231,21 @@ function artwork(canvas){
     }else if(look.hats===1){
       box(-24,-80,47,18,9,shirt,ink)
       oval(12,-63,20,4,shirt,ink)
+    }
+    if(a.gear===1){
+      line([14,-27,33,-26,42,-4],'#234461',10)
+      line([14,-27,33,-26,42,-4],'#89dbea',5)
+      box(32,-8,25,10,4,'#1b7999',ink)
+    }else if(a.gear===2){
+      box(-45,-30,86,30,10,'#df5334',ink,3)
+      box(14,-41,30,22,6,'#ffbe38',ink,2)
+      for(const x of [-27,25]){
+        oval(x,-3,13,13,'#273d42',ink)
+        oval(x,-3,7,7,cream)
+        line([x,-3,x+6*Math.cos(a.step),-3+6*Math.sin(a.step)],wood,2)
+      }
+      line([43,-16,56,-12,60,-22],ink,5)
+      box(-38,-27,36,15,3,wood,ink)
     }
     if(a.bag.length){
       box(-36,-35,23,27,5,'#cf8342',ink)
@@ -233,7 +281,8 @@ function artwork(canvas){
   const {left,top,width:span,height:depth}=Grove.bounds
   const border=148,worldWidth=span+2*border,worldHeight=depth+2*border
   let terrain,forest
-  const previews=new Map(),shadows=new Map()
+  const previews=new Map()
+  let shade
   function fence(x,end,y){
     const n=Math.ceil((end-x)/86),w=(end-x)/n
     for(let i=0;i<=n;i++){
@@ -275,13 +324,20 @@ function artwork(canvas){
           oval(p[i-2]+dx*f-d*dy,p[i-1]+dy*f+d*dx,rand(seed++)*5+2,2.6,j%3?'#ecb76d90':'#ffeca0')
         }
       }
-      // One rail per boundary, with an opening only where the path crosses.
-      if(!Grove.locate(m.x+550,m.y-1,Grove.lands.length)){
-        fence(102,412,131);fence(688,997,131)
+      if(m!==Grove.square){
+        fence(125,463,154);fence(640,1720,154)
+        fence(110,468,1079);fence(630,1725,1079)
+        for(const x of [110,1740])for(const y of [245,542,745,944]){
+          at(x,y,()=>tree({kind:'bush',size:1.1}),.7)
+        }
+        if(m.recipe){
+          for(const x of [1190,1490])for(const y of [277,630,912]){
+            at(x,y,()=>cottage(m.index, false),1.15)
+            for(const side of [-1,1])at(x+side*121,y,()=>tree({size:1}),.86)
+          }
+          for(const x of [240,850])at(x,935,()=>cottage(m.index+2,false),1.45)
+        }
       }
-      const through=m.paths.some(p=>p.dy===1)
-      fence(95,through?475:1005,693)
-      if(through)fence(625,1005,693)
     })
     // Overlap the surrounding canopy with an irregular fringe instead of a rectangular crop.
     for(let y=top-30;y<top+depth+136;y+=52)for(let x=left-86;x<left+span+112;x+=55){
@@ -314,26 +370,13 @@ function artwork(canvas){
     }finally{c=prev}
     return surface
   }
-  // A single low-resolution shadow covers the union of the remaining locked farms.
-  // Distance to that union keeps adjoining locked plots equally shaded at their seam.
-  function shadowMap(count){
-    const locked=Grove.lands.slice(count),w=Math.ceil(worldWidth/16),h=Math.ceil(worldHeight/16)
-    return layer(1,()=>{
-      c.fillStyle='#13312c'
-      for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-        const x=left-border+(i+.5)*worldWidth/w,y=top-border+(j+.5)*worldHeight/h
-        let distance=Infinity
-        for(const m of locked){
-          const dx=Math.max(m.x-x,0,x-m.x-Grove.width)
-          const dy=Math.max(m.y-y,0,y-m.y-Grove.height)
-          distance=Math.min(distance,Math.hypot(dx,dy))
-        }
-        if(distance>=136)continue
-        const f=Math.min(1,(136-distance)/136)
-        c.globalAlpha=.39*f*f*(3-2*f)
-        c.fillRect(i,j,1,1)
-      }
-    },w,h)
+  // Reuse one feathered mask. Every parcel can now be unlocked independently.
+  function parcelShadow(){
+    c.fillStyle='#153934'
+    for(let i=0;i<18;i++){
+      c.globalAlpha=.036
+      box(88+i*4,88+i*4,Grove.width-130-i*8,Grove.height-130-i*8,104-i*4,'#153934')
+    }
   }
   function prepare(s,dpr){
     // Keep a lid on backing pixels as more plots are added. Previews also serve resets.
@@ -341,13 +384,13 @@ function artwork(canvas){
     const scale=Math.min(dpr,Math.sqrt(12e6/pixels),4096/worldWidth,4096/worldHeight)
     terrain=layer(scale,ground,worldWidth,worldHeight)
     forest=layer(1,woodland,610,312)
-    const previewScale=Math.min(1,scale)
+    shade=layer(.2,parcelShadow)
+    const previewScale=Math.min(.56,scale)
     // A restored game can have upgraded farms. Locked previews must also suit a fresh reset.
-    const initial=s.count>1?Market.create():s
+    const initial=s.open.size>1?Market.create():s
     for(const q of initial.markets){
       const {m}=q
-      if(!m.index)continue
-      shadows.set(m.index,shadowMap(m.index))
+      if(m===Grove.square)continue
       previews.set(m.id,layer(previewScale,()=>{
         c.translate(-m.x,-m.y)
         drawPlot(initial,q,null,null,true)
@@ -450,7 +493,8 @@ function artwork(canvas){
     shadow(86,20)
     box(-79,-81,158,90,12,'#aa6540',ink,3)
     box(-71,-74,142,50,7,'#52312b',ink)
-    Object.keys(q.inputs).forEach((id,i)=>stack(q.m.baker,id,q.inputs[id],-50+i*43,-37,.88,68))
+    const ids=Object.keys(q.inputs)
+    ids.forEach((id,i)=>stack(q.m.baker,id,q.inputs[id],-56+i*86/ids.length,-37,.54,68))
     stack(q.m.baker,q.m.recipe,q.output,45,-37,1)
     planks(-83,-34,166,34)
     text(Grove.recipes[q.m.recipe].name.toUpperCase(),0,-17,19,cream,ink)
@@ -466,16 +510,101 @@ function artwork(canvas){
       if(paid)box(-49,24,98*paid/u.cost,5,2,'#fff35d')
     })
   }
-  function gate(m,t){
-    const g=m.gate
-    const open=Math.max(0,Math.min(1,(t-fadeStart)/.58))
-    at(g.x+g.dx*68,g.y+g.dy*68,()=>{
-      for(const side of [-1,1]){
-        const d=side*(34+open*63)
-        if(g.dx)planks(-8,d-34,16,68)
-        else planks(d-34,-9,68,18)
+  function cottage(i,open){
+    const roof=['#da5337','#368396','#9363b6','#e59932'][i%4]
+    shadow(87,17)
+    box(-72,-105,144,108,9,'#ffe5a1',ink,3)
+    box(37,-153,20,60,3,wood,ink,3)
+    box(-83,-127,166,46,10,roof,ink,3)
+    for(let j=-2;j<=2;j++)line([j*29,-119,j*29,-90],'#fff3b748',5)
+    c.beginPath();c.moveTo(-49,-83);c.lineTo(0,-153);c.lineTo(49,-83);paint(cream,ink,3)
+    line([-51,-83,0,-153,51,-83],roof,11)
+    oval(0,-109,12,12,'#72c8dc',ink,3)
+    for(const x of [-46,46]){
+      box(x-16,-66,32,34,4,'#82cfd9',ink,3)
+      line([x,-65,x,-32],cream,3);line([x-16,-49,x+16,-49],cream,3)
+      planks(x-19,-31,38,9)
+      for(let j=-1;j<=1;j++)oval(x+j*11,-34,6,5,j?'#ed6653':'#fff4b7')
+    }
+    box(-20,-61,40,64,7,open?'#512f27':roof,ink,3)
+    if(!open)oval(11,-23,4,4,light,ink)
+    planks(-28,0,56,9)
+  }
+  function lamp(){
+    shadow(17,8)
+    box(-5,-88,10,88,5,'#355552',ink)
+    box(-12,-14,24,16,5,'#477473',ink)
+    box(-16,-103,32,34,9,'#fff3a9',ink,3)
+    box(-19,-109,38,10,5,'#336462',ink)
+    oval(0,-114,8,7,light,ink)
+  }
+  function plaza(s,q){
+    const f=Grove.fountain
+    Grove.homes.forEach((h,i)=>at(h.x,h.y,()=>{
+      cottage(i,s.neighbors.some(a=>!a.inside&&Market.dist(a,h)<50))
+      for(const side of [-1,1])at(side*99,0,()=>{
+        tree({kind:'bush',size:.8})
+        for(let j=-1;j<=1;j++)oval(j*22,-16+6*j,7,6,j?'#fff5cc':'#ff9ba1')
+      },.56)
+    }))
+    for(const side of [-1,1]){
+      for(const dy of [-84,126])at(f.x+side*414,f.y+dy,lamp,.85)
+      for(const dx of [377,780])for(const dy of [-310,404])
+        at(f.x+side*dx,f.y+dy,()=>tree({size:1.12}),1.16)
+    }
+    at(f.x,f.y,()=>{
+      oval(0,0,166,129,'#dfac6a','#c28847',3)
+      oval(0,0,157,120,'#f9d99a')
+      for(let j=0;j<24;j++){
+        const a=j*Math.PI/12
+        oval(Math.cos(a)*139,Math.sin(a)*104,10,7,'#ebbc79')
       }
-      if(!open)text(t<1.22?'🔒':'🔓',0,0,31)
+      oval(0,6,96,63,'#8a664b',ink,3)
+      oval(0,-3,96,62,'#fff1c6',ink,3)
+      oval(0,-4,83,51,'#38b6d1','#3893ba',4)
+      oval(0,-7,72,42,'#61e1ef')
+      box(-16,-94,32,90,10,'#ead5aa',ink,3)
+      oval(0,-77,47,18,'#fff7cc',ink,3)
+      oval(0,-81,40,12,'#35b0dd')
+      for(let j=-2;j<=2;j++){
+        const x=j*32
+        c.beginPath();c.moveTo(0,-84);c.quadraticCurveTo(x,-230,x,-12+Math.abs(j)*8)
+        paint(null,'#42bfef',7);paint(null,'#dcffff',2)
+        for(let k=0;k<4;k++){
+          const t=(s.time*.94+k*.25+j*.08+1)%1
+          oval(x*t*(2-t),-84*(1-t)**2-460*t*(1-t)+(-12+Math.abs(j)*8)*t*t,4,6,'#fff')
+        }
+        oval(x,-12+Math.abs(j)*8,8+4*Math.sin(s.time*6+j),4,null,cream,2)
+      }
+    })
+    for(const u of Market.pads(s,q))at(u.x,u.y,()=>{
+      const locked=u.missing.length>0
+      box(-91,-39,182,82,17,'#795130',ink,3)
+      box(-90,-44,180,78,15,u.travel?'#297f66':locked?'#535e60':'#386546',cream,3)
+      text(u.name,0,-24,u.name.length>12?18:21,cream)
+      const ids=u.land.products
+      ids.forEach((id,i)=>fruit(id,-59+i*30,7,.74))
+      if(locked)text('🔒',39,7,23)
+      else if(u.travel)text('Visit ›',39,6,18,cream)
+      else{coin(5,6,11);text(u.cost-(s.paid[u.key]||0),46,6,19,cream)}
+    })
+    for(const side of [-1,1])text(side<0?'Cake-ville':'Pie-town',f.x+side*674,f.y-258,32,cream,ink)
+  }
+  function processing(q,time){
+    const m=q.m,mill=m.zone==='Mill district'
+    at(m.baker.x,m.baker.y,()=>{
+      box(-110,-176,220,174,15,'#ffe2a7',ink,3)
+      box(-123,-201,246,54,12,mill?'#38958d':'#c75771',ink,4)
+      if(mill)at(0,-205,()=>{
+        c.rotate(time*.95)
+        for(let i=0;i<4;i++){c.rotate(Math.PI/2);planks(0,-7,84,14);box(30,0,54,20,3,cream,ink)}
+        oval(0,0,12,12,light,ink)
+      })
+      else for(let i=-3;i<=3;i++)box(i*32-16,-196,32,53,8,i%2?cream:'#ec7388',ink)
+      box(-98,-143,196,53,10,'#643e31',ink)
+      const ids=Object.keys(q.inputs)
+      ids.forEach((id,i)=>fruit(id,(i-(ids.length-1)/2)*36,-116,.78))
+      bakery(q)
     })
   }
   function stand(q){
@@ -504,13 +633,27 @@ function artwork(canvas){
       planks(x-27,-51,54,15)
     })
     planks(-66,-28,132,38)
-    text(q.m.recipe?'GROCERY':'MARKET',0,-9,21,cream,'#8e4625')
+    text(q.m.recipe?'SHOP':q.m.id==='hen'?'EGGS':q.m.id==='dairy'?'DAIRY':'MARKET',0,-9,21,cream,'#8e4625')
   }
   function drawPlot(s,q,behind,farmer,preview){
     const {m}=q
-    for(const b of m.beds)at(b.x,b.y,()=>field(b,q.sites[b.id],Market.columns(s,m),preview?0:s.time))
+    if(m===Grove.square){plaza(s,q);return}
+    // Low marker rows show where extra fields will grow without covering planted beds.
+    for(const b of m.beds)for(const plot of Grove.plots(b,3).slice(Market.plots(s,m,b).length)){
+      at(plot.x,plot.y,()=>{
+        box(-125,-68,250,136,27,'#75b64c66')
+        for(const y of [-39,0,39]){
+          line([-99,y,99,y],'#7ebc50',19)
+          line([-97,y-5,97,y-5],'#b2dc68',6)
+        }
+        for(const x of [-112,112])planks(x-6,-18,12,30)
+      })
+    }
+    for(const b of m.beds)Market.plots(s,m,b).forEach((plot,i)=>{
+      at(plot.x,plot.y,()=>field(plot,q.sites[b.id].slice(i*12,i*12+12),4,preview?0:s.time))
+    })
     if(!preview)for(const u of Market.pads(s,q))pad(s,u)
-    if(m.baker)at(m.baker.x,m.baker.y,()=>bakery(q))
+    if(m.baker)processing(q,preview?0:s.time)
     const staff=preview?[]:[...q.workers,q.cashier].filter(Boolean)
     function drawWorker(a){
       const look=a===q.cashier?{skin:2,shirts:1,hair:1,hats:1}:{skin:1,shirts:3,hair:2,hats:1}
@@ -546,26 +689,23 @@ function artwork(canvas){
       if(n)text(q.cash,0,-40-n*5,21,cream,ink)
     })
     if(preview)return
-    for(const a of [...q.line,...q.leaving]){
-      at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
-      if(q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
-        box(-30,-20,65,40,14,'white',ink,2.5)
-        fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
-      })
-    }
     for(const a of staff)if(!rear(a))drawWorker(a)
   }
   const fadeStart=1.65
-  function shadeWorld(s){
-    const fade=s.reveal?Math.min(1,Math.max(0,(s.reveal.t-fadeStart)/.6)):1
-    function cover(count,opacity){
-      if(!shadows.has(count)||opacity<=0)return
-      c.globalAlpha=opacity
-      c.drawImage(shadows.get(count),left-border,top-border,worldWidth,worldHeight)
+  function people(s,x,y,w,h){
+    const onScreen=a=>Math.abs(a.x-x)<w/2+110&&Math.abs(a.y-y)<h/2+170
+    for(const a of s.neighbors)if(!a.inside&&onScreen(a))at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:a.n%5,hair:1,hats:2}),.82)
+    for(const q of s.markets){
+      if(q.chef&&onScreen(q.chef))at(q.chef.x,q.chef.y,()=>person(q.chef,{outfit:2,skin:q.m.index%4,shirts:1,hair:0,hats:2}),.95)
+      for(const a of [...q.line,...q.leaving]){
+        if(!onScreen(a))continue
+        at(a.x,a.y,()=>person(a,{skin:a.n%4,shirts:(a.n+1)%5,hair:(a.n+1)%4,hats:a.n%2?1:2}),.82)
+        if(!a.route?.length&&q.line.includes(a))at(a.x+60,a.y-55+2*Math.sin(s.time*3+a.n),()=>{
+          box(-30,-20,65,40,14,'white',ink,2.5)
+          fruit(a.id,-11,1,.78);text(a.qty,15,1,19)
+        })
+      }
     }
-    cover(s.count-1,1-fade)
-    cover(s.count,fade)
-    c.globalAlpha=1
   }
   function lockLabel(m,t,cam){
     if(t>=2.25)return
@@ -576,8 +716,8 @@ function artwork(canvas){
     },fade)
   }
   function mapSign(m,locked,z){
-    const size=Math.min(62,Math.max(34,13/z))
-    at(m.x+550,m.y+97,()=>{
+    const size=Math.min(166,Math.max(34,12/z))
+    at(m.x+920,m.y+194,()=>{
       const half=m.name.length*11+(locked?44:21)
       box(-half,-29,half*2,62,22,'#5d3d2d',ink,4)
       box(-half+3,-29,half*2-6,55,19,locked?'#425849':'#32734b','#ffe5a0',3)
@@ -599,14 +739,12 @@ function artwork(canvas){
       for(let j=Math.floor((y-h/(2*z))/312);j*312<y+h/(2*z);j++)
         c.drawImage(forest,i*610,j*312,610,312)
     c.drawImage(terrain,left-border,top-border,worldWidth,worldHeight)
-    const preview=m=>m.index>=s.count||(m.index===s.reveal?.index&&s.reveal.t<fadeStart)
-    for(const {m} of visible){
-      if(preview(m))c.drawImage(previews.get(m.id),m.x,m.y,Grove.width,Grove.height)
-    }
-    const behind=visible.find(({m})=>Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
+    const preview=m=>!s.open.has(m.id)||(m.index===s.reveal?.index&&s.reveal.t<fadeStart)
+    for(const {m} of visible)if(preview(m))c.drawImage(previews.get(m.id),m.x,m.y,Grove.width,Grove.height)
+    const behind=visible.find(({m})=>Market.active(s,{m})&&Math.abs(p.x-m.stand.x)<163&&p.y<=m.stand.y+16&&p.y>=m.y)
     const wallet=Market.wallet(s)
     function farmer(){
-      at(p.x,p.y,()=>person(p,s.look,true),1.12)
+      at(p.x,p.y,()=>person({...p,gear:s.levels.gear},s.look,true),1.12)
       for(let i=0;i<wallet.n;i++){
         oval(wallet.x,p.y-16-i*4,13,6,'#eba627','#a66716',1.5)
         oval(wallet.x,p.y-18-i*4,12,5,'#ffde36','#fff09a',1)
@@ -620,21 +758,36 @@ function artwork(canvas){
       const {m}=q
       if(!preview(m))drawPlot(s,q,behind,farmer,false)
     }
-    shadeWorld(s)
     for(const {m} of visible){
-      const locked=m.index>=s.count
-      if(locked||s.reveal?.index===m.index)lockLabel(m,locked?0:s.reveal.t,cam)
-      if(m.gate&&m.index>=s.count-1)gate(m,0)
-      if(m.gate&&s.reveal?.index===m.index+1&&s.reveal.t<2.23)gate(m,s.reveal.t)
+      const locked=!s.open.has(m.id)
+      if(!locked&&s.reveal?.index!==m.index)continue
+      const t=locked?0:s.reveal.t
+      c.globalAlpha=Math.min(1,Math.max(0,(2.25-t)/.6))
+      c.drawImage(shade,m.x,m.y,Grove.width,Grove.height)
+      c.globalAlpha=1
+      if(t<2.25&&!cam.overview){
+        for(const [dx,dy,angle] of [[550,96,0],[550,1074,0],[96,388,1.571],[1792,388,1.571]]){
+          at(m.x+dx,m.y+dy,()=>{
+            c.rotate(angle)
+            const gap=Math.max(0,(t-fadeStart)/.6)*57
+            for(const dir of [-1,1])planks(dir*(25+gap)-25,-8,50,16)
+          })
+        }
+      }
+      lockLabel(m,t,cam)
     }
+    people(s,x,y,w/z,h/z)
     if(!behind)farmer()
     if(cam.overview){
-      for(const {m} of visible)mapSign(m,m.index>=s.count,z)
+      for(const {m} of visible)mapSign(m,!s.open.has(m.id),z)
       oval(p.x,p.y,6/z,6/z,'#318cd9',cream,2/z)
     }
     if(s.funding&&!s.funding.done){
       const u=Market.pads(s,Market.current(s)).find(v=>v.key===s.funding.key)
-      if(u)text(u.name+' · '+(u.cost-(s.paid[u.key]||0)),p.x,p.y<200? p.y+50:p.y-154,18,cream,ink)
+      if(u&&!u.travel){
+        const msg=u.missing?.length?'Needs '+u.missing.map(id=>items[id].icon).join(' '):u.name+' · '+(u.cost-(s.paid[u.key]||0))
+        text(msg,p.x,p.y-154,19,cream,ink)
+      }
     }
     for(const e of s.events){
       if(e.id==='upgrade'){text('✓ '+e.label,e.x,e.y-95*e.t,21,cream,ink);continue}

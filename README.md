@@ -4,31 +4,35 @@ A small illustrated farm market for the web and iOS. All sprites are drawn local
 
 ## Play
 
-Open `index.html` or serve this directory with `python3 -m http.server 8000 --bind 127.0.0.1`. Hold the mouse toward a destination, use arrow keys or WASD, or touch and drag to steer. Release to stop.
+Open `index.html` or serve the folder with `python3 -m http.server 8000 --bind 127.0.0.1`. Hold the mouse toward a destination, use WASD or arrows, or touch and drag to walk.
 
-Approach individual plants to harvest carrots and tomatoes. Farmers and pickers must be within 50 world units of a ripe plant, animal collection spot or tree trunk. Each spot tracks its own availability. Each resource starts with its own 10-item capacity. Select the basket to check individual counts and market stock. Walk through the matching stall to unload. The farmer passes behind the counter. Customers wait for their full order. Inventory at the market, grocery, holder and bakery appears as stacks of up to 22 sprites per item. Open the basket to see exact quantities. Collect the coin stack next to the register. Every ten completed orders adds a bonus coin per sale, capped at three. Raw resources regenerate at 1.10 times their base rate.
+A new farmer starts by the fountain with 200 coins. Stand still on a green sign to open a garden. If you change your mind before the first purchase, stop on another starter sign to redirect the deposit. After the reveal, step off and return to Visit. Tap Square to come home. Tap Map or press M to inspect the town and select an open parcel for fast travel. Roads remain open around locked businesses.
 
-Stand still for a quarter second on a labeled ground tile to start paying. Walk away to pause payments. Revisit a tile to buy the next tier. The basket gains four slots per resource per tier, up to 26 each. Grow plot adds a column to every local bed and increases production speed and prices. Pickers put harvested items on the dedicated wooden platform to the right of their stall. Cashiers carry up to 10 units per resource to one destination per trip. They depart with a partial load when the holder runs out. You can also stop beside the holder to take goods yourself. Only the player can collect sales from the register and fund upgrades. In Hen Hollow, the cashier delivers ingredients from the holder to the bakery. Pickers bring finished cakes back to the holder for the cashier to stock at the grocery. Open dialogs pause play.
-
-| Area | Unlock route | Production |
+| Business | Goods | Opening cost |
 | --- | --- | --- |
-| Clover Meadow | Starting area | Carrots and tomatoes |
-| Sunny Acres | East from Clover Meadow | Corn stalks and strawberry bushes |
-| Hen Hollow | South from Sunny Acres | Pick up individual eggs from the straw and approach cows directly for milk cartons. The bakery consumes one of each to bake a cake in 2.5 seconds. Pick up the cake and deliver it to the grocery. |
-| Apple Vale | West from Hen Hollow | Apple trees |
+| Clover Meadow | Carrots and tomatoes | 200 |
+| Sunny Acres | Corn and strawberries | 200 |
+| Egg Market | Eggs from the hen pen | 200 |
+| Milk Market | Milk cartons from cows and vanilla beans from vines | 200 |
+| Apple Vale | Apples and blueberries | 200 |
+| Golden Fields | Sugar cane and wheat | 200 |
+| Sugar Mill and Flour Mill | One cane makes sugar. One wheat makes flour. | 260 each |
+| Cake-ville | Vanilla cake, carrot cake or strawberry shortcake | 460–520 each |
+| Pie-town | Apple, strawberry or blueberry pie | 390–430 each |
 
-The game prepares the full world before the first frame. Tap Map or press M to pause and inspect all plots. Shaded farms remain locked, with no customers, production or purchases. Use Back, M or Escape to return.
+Every dessert uses one sugar, one flour and one of its named crops. Cakes also use one egg and one milk. Open all ingredient suppliers to enable a processing business. Stand on a gray sign for missing ingredients or tap **?** for the recipe directory.
 
-Buying land starts a five-second reveal. The farmer stays on the purchase tile. Walk through the new gate to enter. Select the portrait to choose a guy or girl and customize your hairstyle, hair color, hat, shirt and skin tone. Each farmer has seven distinct hairstyles. Back and Next cycle in either direction. Choose Reset and confirm to start over on this device.
+Walk near each crop and carry it to the matching stall. Only the player collects coins from the register. Each product starts with ten basket slots. Shop deposits and pickups move one unit at a time. Each garden expansion doubles the planted area, up to eight beds and 96 harvest spots per crop. The vacuum and farm car increase collection range and speed for you and your pickers. Animals require closer contact. The car also increases travel speed.
 
-Progress uses localStorage on the current device and origin. Existing wallet, inventory and compatible upgrades carry forward. The old Hen Hollow moves south of Sunny Acres and its stocked eggs become bakery inputs. Walking speed upgrades are retired. Partial ground payments, bakery ingredients and work in progress survive reloads.
+Pickers gather goods for holders. Cashiers transfer holder stock to stalls. Millers and bakers reserve supplies from holders, finished mill output or stocked markets and physically retrieve them. A porter takes finished goods to the local holder. You can also deliver to a machine yourself and carry finished goods to the shop. The basket shows per-item totals and opens the stock report.
+
+Tap the portrait to customize the farmer, including overalls, a suit, a baker's uniform or a shopkeeper apron. Progress saves to local storage on this device and origin. Earlier farms keep their wallet, unlocked businesses, compatible inventory and upgrades. Hen Hollow splits into eggs, dairy and vanilla cake. Old partial gate deposits return to the wallet. Reset asks for confirmation and starts a new town.
 
 ## Extend the game
 
-- Edit `web/world.js` for the item catalog, recipes, currency label, avatar palettes and upgrade tile locations. Map order controls unlock order and saved progress. Append maps on unoccupied grid cells sharing an edge with the previous map. Reserve the gate tile and corridor when placing upgrades.
-- Each map supports one or two sources. Supply a source type and sprite for new items. The market sells local crops by default. Set a map's recipe to the output item ID to route its crops through a processor. Define input quantities and duration in `recipes`. The current bakery layout fits two inputs and one output.
-- The renderer draws grass, roads, fences and trees onto one shared landscape. Each crossing must join road endpoints of the same width on both sides. Locked areas share a soft shadow that follows the outer edge of the locked land. Keep `generate`, `walkable` and the terrain renderer aligned when changing a layout.
-- `web/game.js` handles payment, inventory, production, workers, customers and saves. Add upgrade definitions to the catalog and apply their effects using the saved level. `web/art.js` draws sources, stalls, characters and transfers. `web/app.js` handles steering, camera transitions, saves and dialogs.
+- Use permanent map IDs in `web/world.js`. Add ingredients and recipes to the catalog, assign each sale product one source and give new districts unique grid coordinates. Configure sign placement in `Market.pads` and preserve walking lanes through the plot layout.
+- `web/game.js` runs the economy, site growth, customer and supplier routes, payments and save migration. Recipes automatically determine purchase prerequisites.
+- `web/art.js` prepares the shared landscape and locked previews, then draws active plots, people, equipment and transfers. `web/app.js` handles camera transitions, controls and dialogs.
 
 ## Swift app
 
@@ -40,8 +44,8 @@ Open `ios/MarketGrove.xcodeproj` in Xcode. Select the MarketGrove scheme and an 
 | --- | --- | --- |
 | Map generation, obstacles and connections | web/world.js | tests/game.test.js checks seeds, boundaries and travel |
 | Mouse, touch, camera and draw loop | web/app.js, web/art.js | tests/controls.test.js runs mouse, touch, keyboard and camera checks with simulated frames |
-| Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from spawn to a paid order |
-| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises four farms, staged payments, mixed inventory, crafting and persistence |
+| Harvest, deposit, queues and banking | web/game.js | tests/game.test.js walks from the farm entrance to a paid order |
+| Automation, land and upgrades | web/game.js, web/world.js | tests/game.test.js exercises six starting choices, eight recipes, staff, 8× plots, equipment and persistence |
 | HUD, basket and avatar dialogs | index.html, web/style.css | tests/browser.html checks two viewport sizes in Chrome CI |
 | iOS shell and bundled assets | ios/MarketGrove.swift, ios/MarketGrove.xcodeproj | Swift resource tests on Ubuntu and manual Xcode build |
 

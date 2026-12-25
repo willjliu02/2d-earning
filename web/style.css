@@ -61,3 +61,12 @@ p{font-size:16px;line-height:1.55}
  .choice button{padding:7px}
  .choice>span{width:14px;height:14px}
 }
+@media(max-width:520px){
+ footer{display:grid;grid-template-columns:1fr auto auto auto;align-items:end}
+ #bag{min-height:44px;padding:6px}
+ #home,#reset,#map{padding:10px 7px;font-size:13px}
+ #contents:not([hidden]){position:absolute;bottom:calc(100% + 9px);left:0;max-width:100%;background:#fff4ce;border:2px solid #583723;border-radius:12px;padding:4px}
+ #bag:active{transform:none}
+ #profile{min-width:0;font-size:13px}
+ #profile small{font-size:10px}
+}
