@@ -31,6 +31,13 @@ async function check(width,height){
       assert(text.includes('Flour Fields')&&text.includes('Township by Playrix')&&text.includes('independent game'),'inspiration credit')
     }
     if(id==='help')assert(doc.querySelector('section').textContent.includes('Press M or tap Map to view the full map'),'map shortcut')
+    if(id==='help'){
+      const recipes=doc.querySelector('section').textContent
+      assert(recipes.includes('1 × Cocoa bean (Cocoa Grove) + 2 × Milk'),'milk chocolate ratio')
+      assert(recipes.includes('3 × Cocoa bean (Cocoa Grove) + 1 × Milk'),'dark chocolate ratio')
+      assert(recipes.includes('1 × Dark chocolate (Dark Choc.) + 1 × Egg'),'chocolate cake recipe')
+      assert(recipes.includes('1 × Apple (Apple Vale) + 1 × Sugar'),'pie recipe')
+    }
     if(id==='bag'){
       assert(el('symbol').getContext('2d').getImageData(48,45,1,1).data[3]===255,'wallet coin')
       assert(doc.querySelector('section').textContent.includes('empty'),'empty starter basket')
@@ -76,10 +83,10 @@ async function check(width,height){
   assert(el('zoom').hidden,'overview uses fixed framing')
   assert(el('map').getAttribute('aria-pressed')==='true','overview enabled')
   const overview=canvas.getContext('2d')
-  const scale=Math.min((width-24)/9200,(height-184)/3360)
+  const scale=Math.min((width-24)/9200,(height-184)/4480)
   const sample=(u,v)=>{
     const x=(width/2+(u-2760)*scale)*canvas.width/width
-    const y=(height/2+(v-1680)*scale)*canvas.height/height
+    const y=(height/2+(v-2240)*scale)*canvas.height/height
     return overview.getImageData(x,y,1,1).data
   }
   // Every vertical and horizontal join carries the town's shared public streets.
@@ -98,9 +105,14 @@ async function check(width,height){
   assert(!el('goal')&&!el('shop'),'on-map upgrades only')
   const game=frame.contentWindow
   const ids=['carrot','tomato','berry','corn','egg','milk','cake','apple','cane','wheat','sugar','flour',
-    'blueberry','vanilla','carrotCake','shortcake','applePie','berryPie','bluePie']
+    'blueberry','vanilla','carrotCake','shortcake','applePie','berryPie','bluePie','cocoa','chocolate','darkChocolate','chocolateCake','darkCake']
   game.updateBasket(ids.flatMap(id=>Array(26).fill(id)))
-  assert(el('contents').querySelectorAll('span:not([hidden])').length===ids.length,'all item counts')
+  assert(el('contents').querySelectorAll(':scope > span:not([hidden])').length===ids.length,'all item counts')
+  const flower=el('contents').querySelector('[title="Vanilla flower"] canvas')
+  assert(flower&&el('contents').querySelector('[title="Vanilla cake"] canvas'),'vanilla flower icons')
+  const pixels=flower.getContext('2d').getImageData(0,0,80,80).data
+  const hasColor=(r,g,b)=>pixels.some((v,i)=>i%4===0&&v===r&&pixels[i+1]===g&&pixels[i+2]===b)
+  assert(hasColor(255,254,250)&&hasColor(173,104,57),'white petals and brown stem')
   assert(el('bag').getAttribute('aria-label').includes('Carrot 26'),'accessible count')
   assert(rect('bag').right<=rect('map').left&&rect('reset').right<=width,'basket layout')
   for(const slot of el('contents').children){

@@ -191,7 +191,8 @@ function row(icon,name,detail){
   const el=document.createElement('div')
   el.className='row'
   el.innerHTML='<span></span><div><b></b><small></small></div>'
-  el.firstChild.textContent=icon
+  if(typeof icon==='string')el.firstChild.textContent=icon
+  else el.firstChild.append(icon)
   el.querySelector('b').textContent=name
   el.querySelector('small').textContent=detail
   section.append(el)
@@ -241,18 +242,22 @@ $('profile').onclick=()=>{
     select(0)
   }
 }
+function formula(id,withSources=false){
+  return Object.entries(Grove.recipes[id].inputs).map(([input,n])=>{
+    const origin=withSources?' ('+Grove.source(input).name+')':''
+    return n+' × '+items[input].name+origin
+  }).join(' + ')
+}
 $('bag').onclick=()=>{
   show('Basket · '+Market.capacity(s)+' per item')
   if(s.open.size===1)row('🧺','Your basket is empty','Open Map, select a farm and stand on its gate marker to buy it.')
   for(const q of s.markets.filter(q=>Market.active(s,q)))for(const id of q.m.products){
     const amount=Market.carried(s.player,id)
-    const entry=row(items[id].icon,items[id].name+' '+amount+'/'+Market.capacity(s),
+    const entry=row(itemIcon(items[id]),items[id].name+' '+amount+'/'+Market.capacity(s),
       q.m.name+' · '+q.holder[id]+' in holder · ')
     const detail=entry.querySelector('small')
-    if(q.m.products.includes(id)){
-      detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
-      if(id===q.m.recipe)detail.append(' · '+q.output+' ready')
-    }else detail.append(q.inputs[id]+' at the bakery')
+    detail.append(q.stock[id]+' stocked · ',coinIcon(),Market.price(s,id)+' each')
+    if(q.m.recipe)detail.append(' · '+q.output+' ready',document.createElement('br'),'Per batch · '+formula(id))
   }
 }
 $('info').onclick=()=>{
@@ -264,11 +269,25 @@ $('info').onclick=()=>{
 }
 $('help').onclick=()=>{
   show('Flour Fields')
-  section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Use the tiles below the stall to equip yourself or one numbered worker at a time. The vacuum triples harvest reach. The farm car keeps that reach and adds speed.</p><p>Pickers fill holders. Cashiers stock stalls. Millers and bakers collect supplies from holders, mills or stalls. You can also bring ingredients to the machine, collect the output and deliver to the shop. Hire a porter to move finished goods to the holder.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
+  section.innerHTML='<p>Press <b>M</b> or tap <b>Map</b> to view the full map. Select a locked farm to arrive beside its gate. Stand on the gold arrows to pay one coin at a time. Every entrance shares your deposit. Walk through after it opens. Tap an open area on Map to visit, or Square to go home.</p><p>Walk with WASD, arrows, a mouse hold or a finger swipe. Hold <b>Shift</b> to move 50% faster. On touchscreens, hold <b>Sprint</b> with another finger while dragging. Zoom with +, − or the mouse wheel. Tap the percentage or press 0 to reset. Get close to crops or animals. Deliver to the matching stall and pick up coins at the register. Use the tiles below the stall to equip yourself or one numbered worker at a time. The vacuum triples harvest reach. The farm car keeps that reach and adds speed.</p><p>Pickers fill holders. Cashiers stock stalls. Hire porters at any workshop to collect ingredients from supplier holders or stalls and bring them to the machine. Makers stay at their workshop and carry finished goods to its holder. You can also bring ingredients and carry finished goods yourself.</p><p>Find Cake-ville to the west and Pie-town to the east of the fountain. Gray gates need the suppliers below. Tap your portrait to change outfits.</p>'
+  const guide=document.createElement('p')
+  guide.textContent='Find Cocoa Grove south of Golden Fields. Take beans and milk to the chocolate works, then deliver bars to the matching bakery. Each recipe below makes one item.'
+  section.append(guide)
   for(const m of lands.filter(m=>m.recipe)){
-    const inputs=Object.keys(Grove.recipes[m.recipe].inputs)
-    row(items[m.recipe].icon,m.zone+' · '+items[m.recipe].name,inputs.map(id=>items[id].name+' ('+Grove.source(id).name+')').join(' + '))
+    const id=m.recipe
+    row(itemIcon(items[id]),'1 × '+items[id].name,formula(id,true))
   }
+}
+function itemIcon(item){
+  if(!item.flower)return item.icon
+  const icon=document.createElement('canvas')
+  icon.width=icon.height=80
+  icon.className='flower'
+  icon.setAttribute('aria-hidden','true')
+  artwork(icon).vanillaFlower(40,41,1.8)
+  const label=document.createElement('span')
+  label.append(icon,item.icon)
+  return label
 }
 function coinIcon(icon=document.createElement('canvas')){
   icon.width=icon.height=96
@@ -286,7 +305,7 @@ const basketSlots=Object.entries(items).map(([id,item])=>{
   slot.title=item.name
   slot.hidden=true
   $('contents').append(slot)
-  return {id,item,slot,count:0}
+  return {id,item,slot,icon:itemIcon(item),count:0}
 })
 let lastBag
 function updateBasket(bag){
@@ -299,7 +318,8 @@ function updateBasket(bag){
     if(entry.count===count)continue
     entry.count=count
     entry.slot.hidden=!count
-    entry.slot.textContent=count?entry.item.icon+' '+count:''
+    entry.slot.replaceChildren()
+    if(count)entry.slot.append(entry.icon,' '+count)
   }
   const total=bag.length+(bag.length===1?' item':' items')
   $('load').textContent=total

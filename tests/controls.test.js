@@ -6,7 +6,9 @@ function browser(w,h,save=null){
   const elements={},noop=()=>{},context=new Proxy({},{
     get(obj,key){return obj[key]??noop}
   })
-  const node=()=>({children:[],append(el){this.children.push(el)},setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
+  const node=()=>({children:[],append(...els){this.children.push(...els)},replaceChildren(){this.children=[]},
+    get textContent(){return this.children.map(v=>typeof v==='string'?v:v.textContent).join('')},
+    set textContent(value){this.children=[value]},setAttribute:noop,showModal(){this.open=true},close(){this.open=false},getContext:()=>context,querySelector:node,setPointerCapture:noop})
   const surfaces=[]
   let frame,clock=0
   const sandbox=vm.createContext({
@@ -92,7 +94,7 @@ test('all terrain and previews exist before travel and unlocks allocate no new c
   const {read,tick,surfaces}=browser(390,844)
   const maps=read('lands.length')
   const {width,height}=read('Grove.bounds')
-  const landscapes=surfaces.filter(c=>c.width>3000&&c.width/c.height>2)
+  const landscapes=surfaces.filter(c=>c.width>3000&&c.width>c.height)
   assert.equal(landscapes.length,1)
   assert.ok(landscapes[0].width*landscapes[0].height<=12.01e6)
   assert.equal(surfaces.filter(c=>c.width>650&&c.width<900).length,maps-1)
@@ -110,7 +112,7 @@ test('overview fits all plots on desktop and phone, pauses movement and returns 
     const {read,tick,sandbox,world}=browser(w,h)
     const time=read('s.time')
     read("$('map').onclick()")
-    world.onpointerdown({button:0,pointerId:1,clientX:50,clientY:150})
+    world.onpointerdown({button:0,pointerId:1,clientX:50,clientY:8})
     tick()
     assert.equal(read('pointer'),null)
     assert.equal(read('s.time'),time)
@@ -140,14 +142,14 @@ test('basket HUD groups restored products and tracks changes even with the same 
   const {read,tick,p}=browser(390,844,{count:4,bag:['tomato','carrot','cake','carrot']})
   const contents=()=>read("$('contents').children.filter(el=>!el.hidden).map(el=>el.textContent).join(', ')")
   assert.equal(read("$('load').textContent"),'4 items')
-  assert.equal(contents(),'🥕 2, 🍅 1, 🌼🍰 1')
+  assert.equal(contents(),'🥕 2, 🍅 1, 🍰 1')
   p.bag[0]='cake'
   tick()
-  assert.equal(contents(),'🥕 2, 🌼🍰 2')
+  assert.equal(contents(),'🥕 2, 🍰 2')
   p.bag.splice(1)
   tick()
   assert.equal(read("$('load').textContent"),'1 item')
-  assert.equal(contents(),'🌼🍰 1')
+  assert.equal(contents(),'🍰 1')
   p.bag.length=0
   tick()
   assert.equal(contents(),'')
@@ -158,7 +160,7 @@ test('basket HUD groups restored products and tracks changes even with the same 
 test('selecting a locked plot visits the public side and requires walking onto its gate',()=>{
   const {read,world,sandbox,tick}=browser(390,844)
   read("$('map').onclick()")
-  world.onpointerdown({button:0,pointerId:1,clientX:195,clientY:422+1120*read('cam.z')})
+  world.onpointerdown({button:0,pointerId:1,clientX:195,clientY:422+read("(Grove.source('wheat').y+Grove.height/2-cam.y)*cam.z")})
   for(let i=0;i<30;i++)tick()
   assert.equal(read('cam.overview'),false)
   assert.equal(read('Market.current(s).m.id'),'grain')

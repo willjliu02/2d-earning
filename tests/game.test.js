@@ -115,17 +115,17 @@ test('first deposit can be redirected and recipe signs wait for suppliers',()=>{
 })
 test('all mills, cakes and pies require their inputs and pay only after shop delivery',()=>{
   for(const [id,recipe] of Object.entries(G.recipes)){
-    let s=farm({open:all.filter(k=>!G.recipes[k]||k===id||['sugar','flour'].includes(k))}),q=M.byId(s,id),m=q.m
+    let s=farm({open:all.filter(k=>!G.recipes[k]||k===id||Object.hasOwn(recipe.inputs,k))}),q=M.byId(s,id),m=q.m
     const counter={x:m.baker.x,y:m.baker.y+45},shop={x:m.stand.x,y:m.stand.y+55}
-    const ingredients=Object.keys(recipe.inputs),last=ingredients.pop()
+    const ingredients=Object.entries(recipe.inputs).flatMap(([id,n])=>Array(n).fill(id)),last=ingredients.pop()
     s.player.bag=[...ingredients,'tomato']
     place(s,counter);run(s,6)
     assert.equal(q.output,0);assert.equal(q.baking,0)
     s.player.bag.push(last);run(s,.4);assert.ok(q.baking>0)
     s=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
     q=M.byId(s,id)
-    place(s,shop);run(s,5);assert.equal(q.output,1);assert.equal(q.cash,0)
-    place(s,counter);run(s,.3);assert.deepEqual(s.player.bag,['tomato',id])
+    place(s,shop);run(s,10);assert.equal(q.holder[id],1);assert.equal(q.cash,0)
+    place(s,m.holder);run(s,.3);assert.deepEqual(s.player.bag,['tomato',id])
     place(s,shop);run(s,.4);assert.equal(q.cash,M.price(s,id))
   }
 })
@@ -389,31 +389,34 @@ test('only the equipped picker gets the longer reach and existing car speed',()=
     assert.equal(b.bag.length,0)
   }
 })
-test('a baker physically takes reserved goods, saves cargo and delivers to the oven',()=>{
-  const s=farm({open:['apple','applePie'],levels:{'apple-cashier':1}})
+test('a bakery porter physically takes reserved goods, saves cargo and delivers to the oven',()=>{
+  const s=farm({open:['apple','applePie'],levels:{'apple-cashier':1,'applePie-helper':1}})
   const q=M.byId(s,'applePie'),farmstead=M.byId(s,'apple')
   farmstead.holder.apple=2
   run(s,.5)
   assert.equal(farmstead.holder.apple,2)
-  assert.equal(q.chef.bag.length,0)
-  for(let i=0;i<3000&&!q.chef.bag.length;i++)run(s,1/60)
-  assert.ok(M.dist(q.chef,farmstead.m.holder)<3)
+  assert.equal(q.workers[0].bag.length,0)
+  for(let i=0;i<3000&&!q.workers[0].bag.length;i++)run(s,1/60)
+  assert.ok(M.dist(q.workers[0],farmstead.m.holder)<3)
   assert.equal(farmstead.holder.apple,0)
+  assert.equal(G.locate(q.chef.x,q.chef.y),q.m)
   const restored=M.create(JSON.parse(JSON.stringify(M.snapshot(s))))
   run(restored,1)
   assert.equal(M.byId(restored,'applePie').inputs.apple,2)
 })
-test('residents leave home for different open shops and return after buying',()=>{
+test('residents stay in the square and customers enter and leave through their local gate',()=>{
   const s=farm({open:['meadow','hen']})
-  run(s,1)
-  assert.ok(s.neighbors.some(a=>a.route?.includes(s.markets[0].m.queue[2])))
-  assert.ok(s.neighbors.some(a=>a.route?.includes(s.markets[2].m.queue[2])))
   const q=s.markets[0],buyer=q.line[0]
   q.stock.carrot=1;run(s,.1)
   assert.equal(q.leaving[0],buyer)
-  assert.ok(q.line.at(-1).route.length>0)
-  run(s,60)
-  assert.ok(M.dist(buyer,buyer.home)<12)
+  assert.equal(q.line.at(-1).route[0],q.m.entry)
+  for(let i=0;i<120;i++){
+    run(s,.1)
+    for(const a of s.neighbors)assert.equal(G.locate(a.x,a.y),G.square)
+    for(const a of [...q.line,...q.leaving])assert.equal(G.locate(a.x,a.y),q.m)
+  }
+  assert.ok(M.dist(buyer,q.m.exit)<2)
+  assert.equal(q.leaving.length,0)
 })
 test('outfits persist and switch independently of avatar and hair',()=>{
   for(const outfit of G.style.outfit.keys()){
@@ -464,5 +467,139 @@ test('deposits follow the land across gates and reloads, then all its entrances 
     place(s,u);run(s,.6,-u.dx,-u.dy)
     assert.equal(M.current(s).m,m)
     assert.ok(!G.street(m,s.player.x,s.player.y))
+  }
+})
+
+test('each chocolate recipe uses exactly its own bean and milk ratio',()=>{
+  for(const [id,beans,milk] of [['chocolate',1,2],['darkChocolate',3,1]]){
+    const s=farm({open:[id,'cocoaGrove','dairy']})
+    const q=M.byId(s,id)
+    assert.deepEqual(G.recipes[id].inputs,{cocoa:beans,milk})
+    Object.assign(q.inputs,{cocoa:beans-1,milk:milk+1})
+    run(s,4)
+    assert.equal(q.output,0)
+    q.inputs.cocoa++
+    run(s,3.2)
+    assert.equal(q.output,1)
+    assert.deepEqual(q.inputs,{cocoa:0,milk:1})
+    place(s,q.m.shelf);run(s,.3)
+    assert.equal(M.carried(s.player,id),1)
+    assert.equal(q.output,0)
+  }
+})
+test('players can turn harvested cocoa and milk into bars and matching cakes',()=>{
+  for(const [bar,cake] of [['chocolate','chocolateCake'],['darkChocolate','darkCake']]){
+    const s=farm({open:['cocoaGrove','dairy','hen','grain','sugar','flour',bar,cake]})
+    const works=M.byId(s,bar),bakery=M.byId(s,cake)
+    for(const id of ['cocoa','milk']){
+      const q=M.byId(s,G.source(id).id)
+      for(const site of q.sites[id]){
+        if(M.carried(s.player,id)>=G.recipes[bar].inputs[id])break
+        place(s,site);run(s,.55)
+      }
+      assert.ok(M.carried(s.player,id)>=G.recipes[bar].inputs[id])
+    }
+    const counter=q=>({x:q.m.baker.x,y:q.m.baker.y+42})
+    place(s,counter(works));run(s,6)
+    assert.equal(M.carried(s.player,bar),1)
+    s.player.bag.push('sugar','egg','flour')
+    place(s,counter(bakery));run(s,6)
+    assert.equal(M.carried(s.player,cake),1)
+    assert.equal(M.carried(s.player,bar),0)
+    place(s,bakery.m.stand);run(s,.5)
+    assert.equal(bakery.cash,M.price(s,cake))
+  }
+})
+test('chocolate shops require both suppliers and cakes require the correct bar',()=>{
+  const s=farm({open:['cocoaGrove','sugar','flour','hen','chocolate']})
+  assert.deepEqual(M.missing(s,G.source('darkChocolate')),['milk'])
+  assert.deepEqual(M.missing(s,G.source('darkCake')),['darkChocolate'])
+  assert.deepEqual(M.missing(s,G.source('chocolateCake')),[])
+})
+test('all four gate orientations use equal arrows, road widths and reachable payment areas',()=>{
+  const s=M.create()
+  const directions=new Set()
+  for(const m of G.lands)for(const g of m.gates){
+    const {dx,dy,depth,span}=g
+    directions.add([dx,dy].join())
+    assert.equal(depth,58)
+    assert.equal(span,88)
+    const path=m.paths.find(p=>p.dx===dx&&p.dy===dy)
+    const road=m.roads.find(({points:a})=>[0,a.length-2].some(i=>
+      a[i]+m.x===path.x&&a[i+1]+m.y===path.y))
+    assert.equal(road.width,64)
+    for(const along of [1,depth-1])for(const across of [1-span/2,span/2-1]){
+      const x=g.rail.x+dx*along+dy*across,y=g.rail.y+dy*along+dx*across
+      assert.equal(G.locate(x,y),m)
+      place(s,{x,y})
+      run(s,1/60)
+      assert.equal(s.funding?.key,'open-'+m.id)
+    }
+  }
+  assert.equal(directions.size,4)
+})
+
+test('sugar porters fetch cane and the local chef delivers sugar, including after reload',()=>{
+  let s=farm({open:['grain','sugar']})
+  M.byId(s,'grain').holder.cane=2
+  run(s,30)
+  assert.equal(M.byId(s,'grain').holder.cane,2)
+  s=M.create({...M.snapshot(s),levels:{'sugar-helper':2}})
+  const mill=()=>M.byId(s,'sugar')
+  const until=condition=>{
+    for(let i=0;i<3600&&!condition();i++){
+      run(s,1/60)
+      assert.ok(!mill().chef.bag.includes('cane'))
+      assert.ok(mill().workers.every(w=>!w.bag.includes('sugar')))
+    }
+    assert.ok(condition())
+  }
+  until(()=>mill().workers[0].bag.length)
+  assert.ok(M.dist(mill().workers[0],M.byId(s,'grain').m.holder)<3)
+  assert.equal(M.byId(s,'grain').holder.cane,0)
+  s=M.create(M.snapshot(s))
+  assert.deepEqual(mill().workers[0].bag,['cane','cane'])
+  until(()=>mill().chef.bag.length)
+  assert.ok(M.dist(mill().chef,mill().m.shelf)<=M.pickupRadius)
+  s=M.create(M.snapshot(s))
+  assert.deepEqual(mill().chef.bag,['sugar'])
+  until(()=>mill().holder.sugar===2)
+  assert.equal(mill().stock.sugar,0)
+})
+
+test('old sugar mill cargo is delivered once when roles change',()=>{
+  const s=farm({open:['grain','sugar'],levels:{'sugar-helper':1},
+    markets:{sugar:{bags:[['sugar']],chefBag:['cane']}}})
+  const q=M.byId(M.create(M.snapshot(s)),'sugar')
+  assert.equal(q.inputs.cane,1)
+  assert.equal(q.holder.sugar,1)
+  assert.deepEqual(q.chef.bag,[])
+  assert.deepEqual(q.workers[0].bag,[])
+})
+
+test('only porters cross districts and every recipe gets supplies from the correct business',()=>{
+  const levels=Object.fromEntries(G.lands.flatMap(m=>[[m.id+'-helper',2],[m.id+'-cashier',1]]))
+  const s=farm({levels}),shops=s.markets.filter(q=>M.active(s,q))
+  const pickups=new Set()
+  for(const q of shops)for(const id of q.m.products)q.holder[id]=50
+  for(let i=0;i<120*10;i++){
+    run(s,.1)
+    for(const q of shops){
+      const {m}=q
+      for(const a of [q.chef,q.cashier,...(m.recipe?[]:q.workers)]){
+        if(a)assert.equal(G.locate(a.x,a.y),m,m.name)
+      }
+      if(!m.recipe)continue
+      assert.ok(q.chef.bag.every(id=>id===m.recipe))
+      for(const w of q.workers){
+        for(const id of w.bag){
+          assert.ok(Object.hasOwn(G.recipes[m.recipe].inputs,id))
+          if(G.locate(w.x,w.y)===G.source(id))pickups.add(m.recipe+'-'+id)
+        }
+      }
+    }
+  }
+  for(const [recipe,r] of Object.entries(G.recipes)){
+    for(const id of Object.keys(r.inputs))assert.ok(pickups.has(recipe+'-'+id),recipe+' needs '+id)
   }
 })
